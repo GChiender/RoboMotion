@@ -1,0 +1,79 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>P30W 巡检复盘 · 接近与校时</title>
+<style>
+*{box-sizing:border-box}body{background:#f0f4f4;margin:0;color:#18344a;font:15px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{max-width:1160px;margin:auto;padding:26px 22px}header,.line,.row,.scrub{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}h1,h2,p{margin:0}h1{font-size:clamp(24px,3vw,34px);letter-spacing:.02em}h2{font-size:20px}small,p{color:#51687a;font-size:14px}b,output{font-family:ui-monospace,monospace}em{color:#087867;font:700 13px system-ui;letter-spacing:.11em}section{background:white;border:1px solid #d9e1e4;border-radius:14px;padding:18px;min-width:0}.top{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:22px 0 14px}button,select{font:inherit;color:inherit;background:white;border:1px solid #c7d6db;cursor:pointer;border-radius:8px;padding:7px 14px;max-width:100%}button:hover{border-color:#078572}.top button{text-align:left;padding:15px 20px;border-radius:12px}.top b{font-size:25px}.top button[aria-pressed=true],#play{background:#11394d;color:white}.top span{font-size:13px;display:block;opacity:.85}.grid{display:grid;grid-template-columns:1.72fr 1fr;gap:14px}svg{width:100%;display:block;height:clamp(340px,52vh,540px);margin:8px auto}.row{margin:15px 0 10px}.row div{display:flex;gap:8px;flex-wrap:wrap}.scrub{margin:12px auto 0}.scrub input{flex:1;min-width:70px;accent-color:#008473}#at{font-size:13px}.ok,.warn{color:#007865;background:#dff6ee;border-radius:6px;padding:4px 9px;font-size:14px}.warn{color:#963f0d;background:#ffecd9}.facts{display:grid;grid-template-columns:1fr 1fr;margin:12px 0 20px;gap:12px}.facts b{display:block;font-size:21px}.facts div{background:#f2f6f7;padding:12px;border-radius:10px}.event{margin-top:6px;border-left:3px solid #108978;background:#f0f7f6;padding:12px}.event button{margin-top:6px;font-size:14px}#reason{padding:12px 0;border-bottom:1px solid #dde7ea}footer{margin-top:15px}summary{cursor:pointer;font-size:13px}details{margin-top:18px;overflow-wrap:anywhere;color:#51687a}#provenance{font-size:12px}#worst{margin-top:18px}.legend{font-size:13px;color:#536d7e;text-align:center}.key{font-weight:700;color:#047f70}
+@media(max-width:780px){main{padding:12px}.grid{grid-template-columns:100%}.top{gap:5px}.top button{min-width:0;font-size:13px;padding:9px}.top b{font-size:18px}.top span{font-size:11px}section{padding:12px}svg{height:340px}select{width:100%}.row div{width:100%}.row div button{flex:1;padding:5px}#at{width:100%;text-align:right}}
+</style>
+<main>
+<header><div><em>P30W · C0-HW0D3 / 离线仿真</em><h1>巡检复盘 · 接近与校时</h1></div><p>156 张地图　/　两组动力学　/　已用地图开发复验</p></header>
+<div class="top" id="tabs"></div>
+<div class="row"><div><select id="site" aria-label="巡检地图"></select><button id="prev">上一张</button><button id="next">下一张</button></div><label><input type="checkbox" id="failed"> 只看中止的 4 张历史图</label></div>
+<div class="grid">
+<section><div class="line"><h2 id="title"></h2><small id="box"></small></div>
+<svg id="map" role="img" aria-label="巡检路线俯视图"></svg>
+<div class="legend"><span class="key">━━ 已走路线</span>　┄ 后续轨迹　● 当前位置　H 起点与返航点　1–3 巡检点</div>
+<div class="scrub"><button id="play">回放 ×20</button><input type="range" id="time" aria-label="回放时间" min="0" step="1"><output id="at"></output></div>
+</section>
+<section><div class="line"><h2>整程结果</h2><span id="badge"></span></div><div id="reason"></div><div class="facts" id="kpi"></div>
+<h2>到位判断</h2><p>位置上限 80 mm，航向上限 5°。余量已扣除估计误差与不确定度，负值表示超限。</p>
+<div id="worst"></div><details><summary>核对原始轨迹 SHA-256</summary><code id="provenance"></code></details>
+</section></div>
+<footer><p>地图按米绘制。轨迹约每 0.5 秒取一点，保留终帧。回执数随回放更新，其余指标均为整程统计。中心净空不能代替机身边缘净空。</p><p>使用固定提案的本机仿真。F 组两次复用相同地图，P 组含训练图。尚无独立实机验证。</p></footer>
+</main>
+<script>
+const data=__CASES__,el=id=>document.getElementById(id)
+const names={new:'新图 · SR9',other:'新图 · fit1',past:'历史图 · SR9'}
+let key,chosen,sites,clock,xy
+for(const k in names){
+ const btn=document.createElement('button'),all=Object.values(data[k])
+ btn.id='tab-'+k;btn.innerHTML=names[k]+'<div><b>'+all.filter(x=>x.ok).length+' / '+all.length+'</b> 完成</div><span>'+({new:'仅校时通过 30 张',other:'原策略通过 31 张',past:'原策略通过 117 张'})[k]+'</span>'
+ btn.onclick=()=>{el('failed').checked=false;group(k,chosen.site)}
+ el('tabs').append(btn)
+}
+function group(k,id){
+ key=k;for(const j in names)el('tab-'+j).setAttribute('aria-pressed',k===j)
+ sites=Object.keys(data[k]).filter(s=>!el('failed').checked||!data[k][s].ok).sort((a,b)=>+a.slice(1)- +b.slice(1))
+ el('site').replaceChildren(...sites.map(s=>new Option(s+'　'+data[k][s].label+(data[k][s].ok?'':' · 复核'),s)))
+ pick(sites.includes(id)?id:sites[0])
+}
+function pause(){clearInterval(clock);clock=null;el('play').textContent='回放 ×20'}
+function show(i){
+ const {track,progress,tasks}=chosen,t=track[i][0];el('time').value=i
+ el('at').textContent=t.toFixed(2)+' / '+track.at(-1)[0].toFixed(2)+' s'
+ el('line').setAttribute('points',xy.slice(0,i+1).join(' '))
+ el('dot').setAttribute('cx',track[i][1]);el('dot').setAttribute('cy',-track[i][2])
+ el('steps').textContent=progress.filter(a=>a<=t).length+' / '+tasks
+}
+function pick(s){
+ pause();chosen=data[key][s];el('site').value=s
+ const r=chosen,[w,h]=r.size
+ el('title').textContent=s+'　'+r.label;el('box').textContent=w+' × '+h+' m'
+ el('map').setAttribute('viewBox',[-.35,-h-.35,w+.7,h+.7].join(' '))
+ xy=r.track.map(p=>p[1]+','+(-p[2]))
+ el('map').innerHTML='<defs><pattern id="grid" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M0 1V0H1" fill="none" stroke="#c6d7db" stroke-width=".02"/></pattern></defs><rect y="'+(-h)+'" width="'+w+'" height="'+h+'" fill="url(#grid)" stroke="#b4c6cd" stroke-width=".03"/>'+
+ r.walls.map(([a,b,c,d])=>'<rect x="'+a+'" y="'+(-d)+'" width="'+(c-a)+'" height="'+(d-b)+'" rx=".035" fill="#40586a"/>').join('')+
+ '<polyline fill="none" stroke="#8aabb7" stroke-dasharray=".10 .08" stroke-width=".047" points="'+xy.join(' ')+'"/><polyline id="line" fill="none" stroke="#008371" stroke-linejoin="round" stroke-width=".06"/>'+
+ r.stops.map(([a,b],i)=>'<circle cx="'+a+'" cy="'+(-b)+'" r=".22" fill="#133b51"/><text text-anchor="middle" x="'+a+'" y="'+(.08-b)+'" font-size=".24" fill="white">'+(i||'H')+'</text>').join('')+
+ '<circle id="dot" r=".26" fill="none" stroke="#ec7b27" stroke-width=".08"/>'
+ el('badge').className=r.ok?'ok':'warn';el('badge').textContent=r.ok?'已完成':'转复核'
+ el('reason').textContent=({complete:'3 点签收，完成返航。',trace_end:'记录结束时仍未完成返航。',drift_rotation:'转动漂移，返航中止。',geometry_outside_arrival:'到位偏差超限，中止巡检。'})[r.reason]||r.reason
+ el('kpi').innerHTML='<div><small>当前阶段回执</small><b id="steps"></b></div><div><small>签收点位</small><b>'+r.signed+' / 3</b></div><div><small>最小中心净空</small><b>'+r.clearance.toFixed(3)+' m</b></div><div><small>到位检查</small><b>'+r.checks.length+' 次</b></div>'
+ el('provenance').textContent=r.trace;el('worst').replaceChildren()
+ if(!r.checks.length)el('worst').textContent='无可复核的到位采样'
+ for(let col of r.checks.length?[1,2]:[]){
+ const v=r.checks.reduce((a,b)=>a[col]<b[col]?a:b),ev=document.createElement('div')
+ ev.className='event';if(v[col]<0)ev.style.borderColor='#cb5b22'
+ ev.innerHTML=(col===1?'最小航向余量　':'最小位置余量　')+'<b>'+v[col].toFixed(3)+(col===1?'°':' mm')+'</b><br><button>定位至 '+v[0].toFixed(2)+' s ↗</button>'
+ ev.querySelector('button').onclick=()=>{pause();let i=r.track.findIndex(x=>x[0]>=v[0]);show(i<0?r.track.length-1:i)}
+ el('worst').append(ev)
+ }
+ el('time').max=r.track.length-1;show(r.track.length-1)
+}
+el('time').oninput=e=>{pause();show(+e.target.value)}
+el('play').onclick=()=>{if(clock)return pause();let i=+el('time').value;if(i===chosen.track.length-1)show(i=0)
+ el('play').textContent='暂停';clock=setInterval(()=>{show(++i);if(i>=chosen.track.length-1)pause()},25)}
+el('site').onchange=e=>pick(e.target.value)
+for(const [id,v] of [['prev',-1],['next',1]])el(id).onclick=()=>pick(sites[(sites.indexOf(chosen.site)+v+sites.length)%sites.length])
+el('failed').onchange=()=>group('past',chosen.site)
+group('new','F22')
+</script></html>

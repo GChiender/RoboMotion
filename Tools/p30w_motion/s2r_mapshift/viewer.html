@@ -1,0 +1,116 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>P30W · 路线变化与制动复盘</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,"Noto Sans CJK SC",sans-serif;color:#172f38;background:#f3f6f6;font-variant-numeric:tabular-nums}
+header{background:#103443;color:#f4fafa;padding:22px max(4vw,calc(50vw - 590px))}h1{font-size:27px;margin:0 0 4px;letter-spacing:.03em}header span{font-size:14px;color:#aedcdb}
+main{width:min(1180px,92%);margin:20px auto}select,button{font:inherit;color:inherit;background:white;border:1px solid #c1cecf;border-radius:7px;padding:8px 12px;cursor:pointer;min-width:0}
+select{font-weight:600;max-width:100%}button[aria-pressed=true]{background:#006b65;color:white;border-color:#006b65}
+nav,.flex,.legend{display:flex;align-items:center;gap:8px;flex-wrap:wrap}nav{justify-content:space-between;margin-bottom:12px}section,aside{border:1px solid #d4dddd;background:white;border-radius:13px;padding:18px;min-width:0}
+article{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(340px,1fr);gap:15px}h2{font-size:18px;margin:0 0 8px}h3{font-size:15px;margin:15px 0 7px}
+svg{display:block;width:100%;height:clamp(250px,37vh,410px);background:#f7faf9;border-radius:8px}small,.sub,.legend,footer,p{font-size:13px;color:#4b646b}
+.legend{gap:16px;margin:11px 0}.legend i{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:5px}
+input{flex:1;min-width:55px;accent-color:#007f76}strong{color:#006b65}#at{min-width:65px;text-align:right}
+.choice{width:100%;display:grid;grid-template-columns:1.15fr 1fr auto;align-items:center;text-align:left;gap:6px;margin:4px 0;padding:10px;font-size:14px}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:12px; margin:16px 0}dt{font-size:13px;color:#536c71}dd{margin:0;font-weight:700;font-size:19px}
+#note{padding:10px 12px;border-left:3px solid #cb803a;background:#fff7eb;font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{text-align:right;padding:6px 4px;border-bottom:1px solid #e8eeef}td:first-child,th:first-child{text-align:left}th{font-weight:500;color:#5a7378}
+footer{margin:15px auto}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #df8d34}#title{overflow-wrap:anywhere}
+@media(max-width:850px){article{grid-template-columns:1fr}header{padding:18px 4%}h1{font-size:23px}nav{gap:12px}button{padding:6px 9px}main{margin-top:14px}.flex{gap:5px}section,aside{padding:13px}.legend{gap:10px}.choice{font-size:13px}select{width:100%}svg{max-height:340px}#seek button{font-size:12px}}
+</style>
+<style>
+#chart{height:auto;background:white;max-height:190px}#jump{margin:8px 0}#jump button{font-size:13px;padding:5px 9px}
+#lead{font-size:18px;font-weight:bold;margin:0;color:#006b65}
+nav{justify-content:start;gap:9px}nav button{padding:7px 10px;font-size:14px}dl{gap:8px}
+#curves{margin-top:12px}#modes{gap:5px}#modes button{flex:auto}h2{margin-bottom:9px}p{line-height:1.7}
+</style>
+<header><h1>路线变化与制动复盘</h1><span>P30W　 /　离线 MuJoCo　 /　30 类环境　8 种工况　240 个任务</span></header>
+<main>
+<nav><select id="site" aria-label="场地"></select><div class="flex" id="modes"></div></nav>
+<article><section><h2 id="title"></h2>
+<svg id="map" role="img" aria-label="当前机身位置与实际走过的路径"></svg>
+<div class="legend"><span><i style="background:#00776d"></i>已行驶</span><span><i style="background:#adc2c7"></i>后续轨迹</span><span><i style="background:#d46224"></i>封路</span><span>H 原点　1–3 站点</span></div>
+<div class="flex" id="seek"><button id="start">起点</button><input type="range" aria-label="仿真时刻" id="time" min="0" step="1"><output id="at"></output><button id="end">终点</button></div>
+<div id="jump" class="flex"></div><div id="note" aria-live="polite"></div>
+<div id="curves"><h3>定位故障前后的地面速度</h3>
+<svg id="chart" viewBox="0 0 640 166" role="img" aria-label="指令与机身速度曲线"></svg>
+<div class="legend"><span><i style="background:#006f65"></i>机身速度</span><span><i style="background:#ce6525"></i>指令速度</span> 纵轴 m/s　横轴为扰动后秒数</div></div>
+</section>
+<aside><h2 id="lead"></h2><p id="reason"></p><dl id="stats"></dl>
+<div id="stop"></div>
+<h3>地图与首站标牌</h3><table><thead><tr><th>时刻 s</th><th>版次</th><th>标牌</th><th>判定</th></tr></thead><tbody id="reviews"></tbody></table>
+<h3>签收记录</h3>
+<table><thead><tr><th>站点</th><th>时间 s</th><th>位置差 mm</th><th>偏航差 °</th></tr></thead><tbody id="visits"></tbody></table>
+<p>切换工况比较同图结果。版次从曝光到决策如有变化，须放弃旧路线并重新观测。判读清晰仍可能因地图过期而停止。</p>
+</aside></article>
+<footer>仿真用已知地图和虚拟定位参考。停稳按连续 25 个 20 ms 采样的平移和角速度判定。默认路径显示每 0.5 秒一个位置，事件和制动区间加密。机身净距下界按完整轨迹独立复核。结果不能代替实机停车实测。</footer></main>
+<script>
+const [maps,data]=__INPUT__
+const el=id=>document.getElementById(id)
+let site='P101',mode='drift'
+const names={stable:'通行',late:'读牌后封路',reopen:'恢复通行',blink:'短暂封路',stale:'地图过期',jitter:'小扰动',drift:'定位漂移',blind:'定位断流'}
+const info={stable:'路线全程开放，用作同图对照。',late:'首站拍完后才封路。重新读牌，评估剩余两站与回程。',reopen:'第二站先封闭、后开放。重新确认净空后继续巡检余下两站。',blink:'路线只关闭 100 ms。即使已经恢复开放，地图版本仍发生了变化。',stale:'地图已过期。标牌读到通行仍需撤单。',jitter:'定位在短时间内偏移 1 cm 和 0.6°，观察是否有误停。',drift:'定位逐渐偏移 10 cm 和 3°。收到独立参考、机身停稳并持续确认净空后再行驶。',blind:'独立定位参考停止更新。保持停车，等待人工复核。'}
+const status={complete:'三站返航',returned:'提前返航',isolated:'无可行回程',stale:'地图过期停车',no_anchor:'定位失效停车'}
+const at=()=>data[site+'-'+mode], sec=t=>(+t/1000).toFixed(2)
+for(const k of Object.keys(maps))el('site').add(new Option(k+'　'+maps[k].info.family,k))
+el('site').value=site;el('site').onchange=e=>{site=e.target.value;update()}
+function add(host,key,label,fn){let b=document.createElement('button');b.dataset.key=key;b.textContent=label;b.onclick=fn;el(host).append(b)}
+for(const [k,v] of Object.entries(names))add('modes',k,v,()=>{mode=k;update()})
+function table(pairs){return pairs.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')}
+function chart(r){
+ const s=r.stop;if(!s){el('curves').hidden=true;return}
+ el('curves').hidden=false
+ const start=+s.trigger, x=t=>56+(t-start)/8.6, y=v=>137-v*400
+ let out=''
+ for(let v of [0,.1,.2,.3])out+='<path d="M40 '+y(v)+'H624" stroke="#d4e2e2"/><text x="5" y="'+(y(v)+4)+'" fill="#42616e">'+v.toFixed(1)+'</text>'
+ for(let i=0;i<5;i++)out+='<text x="'+x(start+i*1000)+'" y="158" fill="#42616e">'+i+' s</text>'
+ for(let [i,color] of [[1,'#ce6525'],[2,'#006f65']])out+='<polyline stroke="'+color+'" stroke-width="2.4" fill="none" points="'+r.speeds.map(p=>x(p[0])+','+Math.max(3,y(p[i]))).join(' ')+'"/>'
+ for(let [t,title] of [[+s.request,'制动'],[+s.request + +s.sustained_ms,'停稳'],[+s.resume_ms,'恢复']])if(t>=0)out+='<path d="M'+x(t)+' 19V137" stroke="#587581" stroke-dasharray="4 3"/><text x="'+x(t)+'" y="14" fill="#1e4151" text-anchor="middle">'+title+'</text>'
+ el('chart').innerHTML=out
+}
+function update(){
+ const r=at(),s=r.stop
+ for(const b of el('modes').children)b.setAttribute('aria-pressed',b.dataset.key===mode)
+ el('title').textContent=site+'　'+r.label
+ el('lead').textContent=status[r.outcome]+'　·　'+r.visits+' / 3 站'
+ el('reason').textContent=info[mode]
+ el('stats').innerHTML=[['巡检时间',sec(r.elapsed_ms)+' s'],['行程',(+r.length).toFixed(2)+' m'],['净距下界',(+r.lower_m).toFixed(3)+' m'],['签收顺序',r.order.replaceAll('-',' → ')]].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')
+ el('stop').innerHTML=s?'<h3>制动时间与位移</h3><table>'+table([['扰动至制动',s.notice_ms+' ms'],['制动至指令回零',s.zero_ms+' ms'],['制动至满足停稳',s.sustained_ms+' ms'],['制动后累计路程',(+s.stop_mm).toFixed(1)+' mm'],['相对制动点最大偏移',(+s.max_mm).toFixed(1)+' mm']])+'</table>':''
+ el('reviews').innerHTML=table(r.reviews.map(v=>[sec(v.ms),v.version+' → '+v.current,v.word.startsWith('closed')?'封路':'通行',({hold:'等待',replan:'重规划',go:'可继续'})[v.decision]]))
+ el('visits').innerHTML=table(r.inspections.map(x=>[x.skill==='inspect'?x.station:'原点',sec(x.end_ms),(+x.distance_mm).toFixed(1),(+x.yaw_deg).toFixed(2)]))
+ el('time').max=r.track.length-1;el('time').value=el('time').max
+ el('jump').replaceChildren()
+ const first=+r.reviews[0].ms, points=[['首次判读',first]]
+ if(s)points.push(['扰动',+s.trigger],['制动',+s.request],['停稳',+s.request + +s.sustained_ms],['恢复',+s.resume_ms])
+ else{if(r.reviews.length>1) points.push(['封路检查',first-200],['末次判读',+r.reviews.at(-1).ms])}
+ for(let [label,t] of points)if(t>=0)add('jump',t,label,()=>{el('time').value=r.track.findIndex(p=>p[0]>=t);draw()})
+ chart(r);draw()
+}
+function draw(){
+ const r=at(),idx=+el('time').value,[t,x,y,h,rev]=r.track[idx],scene=maps[site].scene,[w,d]=scene.size
+ let svg=el('map');svg.setAttribute('viewBox',[-.45,-.45,w+.9,d+.9].join(' '))
+ el('at').textContent=sec(t)+' s'
+ const box=([x,y,a,b],col)=>'<rect x="'+x+'" y="'+(d-b)+'" width="'+(a-x)+'" height="'+(b-y)+'" fill="'+col+'"/>'
+ let s='<rect width="'+w+'" height="'+d+'" stroke="#6a8990" stroke-width=".045" fill="white"/>'
+ for(let i=1;i<w;i++)s+='<path d="M'+i+' 0V'+d+'" stroke="#ebf0ef" stroke-width=".018"/>'
+ for(let i=1;i<d;i++)s+='<path d="M0 '+i+'H'+w+'" stroke="#ebf0ef" stroke-width=".018"/>'
+ for(let b of scene.boxes)s+=box(b,'#738c96')
+ const active=rev===1
+ if(active)for(let b of maps[site].plans[mode==="reopen"?"blocked":"detour"]?.extra||[])s+=box(b,'#d46224')+'<circle cx="'+((b[0]+b[2])/2)+'" cy="'+(d-(b[1]+b[3])/2)+'" r=".27" fill="none" stroke="#d46224" stroke-width=".07"/>'
+ const line=(a,col)=>'<polyline fill="none" stroke="'+col+'" stroke-width=".077" stroke-linejoin="round" points="'+a.map(p=>p[1]+','+(d-p[2])).join(' ')+'"/>'
+ s+=line(r.track,'#b0c9ce')+line(r.track.slice(0,idx+1),'#00776d')
+ s+='<g transform="translate('+x+' '+(d-y)+') rotate('+(-h*180/Math.PI)+')"><rect x="-.497" y="-.308" width=".994" height=".616" fill="#00675e" rx=".06"/><path d="M.38 0 L.03 -.19 L.03 .19Z" fill="white"/></g>'
+ ;[scene.start,...scene.points].forEach(([a,b],i)=>{const X=a-.31,Y=d-b-.38
+ s+='<circle cx="'+X+'" cy="'+Y+'" r=".282" fill="#123847"/><text x="'+X+'" y="'+(Y+.113)+'" text-anchor="middle" fill="white" font-weight="bold" font-size=".327">'+(i||'H')+'</text>'})
+ svg.innerHTML=s
+ const stop=r.stop
+ let note=t<+r.reviews[0].ms-600?'前往第一站':rev===1?'当前地图显示阻断':'当前地图未标出阻断'
+ if(mode==='stale'&&t>=+r.reviews[0].ms)note='地图过期，保持停车'
+ if(stop&&t>=+stop.trigger){
+  let dt=t-stop.request
+  note=dt<0?'定位输入受扰动':dt<+stop.zero_ms?'已请求制动，正在降速':dt<+stop.sustained_ms?'速度指令已回零，尚未满足停稳条件':+stop.resume_ms<0?'停稳，独立参考未恢复':t<+stop.resume_ms?'已满足停稳，等待恢复许可':'已恢复巡检'
+ }
+ el('note').textContent=note+'　·　地图版本 '+rev
+}
+el('start').onclick=()=>{el('time').value=0;draw()};el('end').onclick=()=>{el('time').value=el('time').max;draw()}
+el('time').oninput=draw;update()
+</script></html>

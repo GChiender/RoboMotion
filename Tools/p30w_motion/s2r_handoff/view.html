@@ -1,0 +1,103 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>P30W · 巡检路线复验</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f4;color:#152d32;font:15px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{width:min(1200px,94%);margin:28px auto}h1,h2,p{margin:0}h1{font-size:clamp(22px,3vw,32px);font-weight:730;letter-spacing:.02em}h2{font-size:20px}header,.bar,footer{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.tag{font-size:12px;letter-spacing:.13em;color:#37736f;font-weight:700}small,.soft,footer{font-size:13px;color:#527074}#summary{display:grid;grid-template-columns:repeat(4,1fr);margin:20px 0;border-block:1px solid #cedbd7;padding:14px 0}#summary b{font-size:26px;display:block;font-weight:650;line-height:1.2}#summary>div{padding-left:20px;border-left:1px solid #cedbd7}#summary>div:first-child{padding:0;border:0}button,select{font:inherit;font-size:14px;color:#1d3e43;border:1px solid #c8d6d4;background:white;border-radius:7px;padding:8px 10px;cursor:pointer;max-width:100%}button:hover{border-color:#266863;background:#edf6f3}button.on{background:#155d57;border-color:#155d57;color:white}button:focus-visible,select:focus-visible{outline:3px solid #48aa9e}#grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;margin:16px 0}.card{min-width:0;background:white;padding:20px;border-radius:13px;border:1px solid #dce5e1}#map{display:block;width:100%;height:385px;margin:6px auto}.legend{display:flex;justify-content:center;flex-wrap:wrap;gap:15px;font-size:12px;color:#4e686c}.key{font-weight:700;margin-right:5px}#settings,#options{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}#options button{flex:1;white-space:nowrap}.good{color:#11634d}.bad{color:#a14524}#note{border-left:3px solid #d38340;background:#f9f3e9;color:#75482b;padding:10px 14px;font-size:14px;margin:11px 0}#metrics{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#dde7e4;border:1px solid #dde7e4}#metrics>div{background:#fff;padding:9px}#metrics b{display:block;font-size:17px}input{width:100%;accent-color:#15665c}#clock{font-weight:600}#cases{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin:14px 0}#cases button{padding:6px 2px;font-size:13px}.measured{box-shadow:inset 0 -3px #62b5a4}.line{margin:15px 0 4px}footer{margin:15px 0}strong{font-weight:620}#progress{min-height:2em}#presets{display:flex;flex-wrap:wrap;gap:7px}#routes{padding-top:17px}#focusbox{display:flex;gap:10px;align-items:center;flex-wrap:wrap}#title{margin-top:4px}#site{max-width:220px}#legend{margin-top:9px}
+@media(max-width:800px){#grid{grid-template-columns:1fr}.card{padding:14px}#map{height:290px}#cases{grid-template-columns:repeat(5,1fr)}#summary{grid-template-columns:1fr 1fr;gap:12px}#summary>div{padding:0;border:0}main{margin:14px auto}#summary b{font-size:22px}#options button{padding:8px 5px}#site{width:100%}}
+</style></head>
+<body><main><header><div><p class="tag">ROBODOG　/　P30W-C0-HW0D3</p><h1>巡检路线复验</h1></div><span class="soft">离线仿真　·　仅查看记录　·　2026 年 12 月 12 日</span></header>
+<section id="summary"><div><b>70</b><small>不同空间布局</small></div><div><b>189 / 204</b><small>常规与跨带任务完成</small></div><div><b>22 / 22</b><small>行进中失联后挂起</small></div><div><b>2,756</b><small>逐步复核的到位回执</small></div></section>
+<div class="bar"><div id="focusbox"><label for="site">查看环境</label><select id="site"></select></div>
+<div id="presets"><button onclick="jump('P84','D','sr9','ramp','normal')">航向超界</button><button onclick="jump('P82','DW','sr9','ramp','normal')">停车后再超限</button><button onclick="jump('P81','D','fit1','ramp','gpt')">模拟失联</button><button onclick="jump('P88','F','sr9','ramp','normal')">新图返航</button></div></div>
+<div id="grid"><section class="card"><div class="bar"><h2 id="title"></h2><small id="size"></small></div><p class="soft" id="desc"></p>
+<svg id="map" role="img" aria-label="场地俯视图，S 是起点，数字为三处巡点"></svg>
+<div class="legend"><span>■ 障碍</span><span>┄ 规划</span><span class="good">━ 仿真</span><span class="bad">◯ 当前</span><span>浅橙色为低摩擦带</span></div>
+</section><section class="card"><div id="controls"><div class="bar"><h2>试验记录</h2><small>混合架构 · 离线建议</small></div>
+<div id="settings"><select id="surface" aria-label="地面"></select><select id="model" aria-label="动力学"><option value="sr9">SR9</option><option value="fit1">fit1</option></select><select id="event" aria-label="情形"></select></div>
+<div id="options"></div></div>
+<h2 id="status"></h2><div id="note"></div><div id="metrics"></div>
+<div id="time"><div class="bar line"><span id="clock"></span><button id="snap">到关键时刻</button></div><input type="range" id="scrub" min="0" value="0" aria-label="查看时刻"><div class="soft" id="progress"></div></div>
+<div class="soft" id="legend"></div></section></div>
+<section class="card" id="routes"><div class="bar"><h2>全部地图</h2><small>按占用区域旋转、镜像去重。带下划线的 10 张图有本轮实验记录。</small></div><div id="cases"></div>
+<p class="soft">开发组 P81–P84 的三种方案各 40 次，严格通过 31、37、39 次。移动摩擦带另计 12 次。P85–P90 的新图测试三组各通过 24/24。失联共安排 24 次，其中 2 次在启动检查即被拒绝。模拟画面按两侧 10 Hz、30 毫秒收齐、后处理耗时缩短 20% 计算，实录尚未达到这个时间要求。</p></section>
+<footer><span>机器人本体只使用历史数据。本页不接入设备、网络或在线模型。</span><span>场地图单位为米　·　路径按 0.2 秒抽样</span></footer></main>
+<script>
+const data=__SOURCE__, el=id=>document.getElementById(id), sites=data.sites,runs=data.runs
+const terrain={F:'平地',W:'平地 · 低摩擦带',U:'上坡 1.25°',D:'下坡 1.25°',DW:'下坡 2.25° · 带',SDW:'下坡 2.25° · 移带'}
+const rules={base:'原制动',lock:'立即固定',ramp:'渐变固定'}, events={normal:'常规巡检',gpt:'模拟失联'}
+function options(id,obj,choose){
+ const target=el(id);target.replaceChildren()
+ for(const [v,n] of Object.entries(obj))target.add(new Option(n,v))
+ if([...target.options].some(x=>x.value===choose))target.value=choose
+}
+let state,track,selected='ramp',base
+const uniq=(a,f)=>Array.from(new Set(a.map(x=>x[f])))
+const select=(arr,k,labels,id,preferred)=>options(id,Object.fromEntries(uniq(arr,k).map(x=>[x,labels[x]])),preferred)
+function jump(site,surface='F',model='sr9',rule='ramp',event='normal'){
+ el('site').value=site;selected=rule;el('model').value=model
+ state=sites.find(x=>x.site===site);let rows=runs.filter(x=>x.site===site)
+ select(rows,'surface',terrain,'surface',surface)
+ select(rows.filter(x=>x.surface===el('surface').value),'case',events,'event',event)
+ el('title').textContent=site+'　'+state.label
+ el('size').textContent=state.size.join(' × ')+' m　·　'+Number(state.metres).toFixed(1)+' m 规划'
+ el('desc').textContent=state.challenge
+ for(const b of el('cases').children)b.classList.toggle('on',b.textContent===site)
+ render()
+}
+function render(){
+ let s=state
+ let [w,h]=s.size
+ const surface=el('surface').value
+ const current=runs.filter(r=>r.site===s.site&&r.model===el('model').value&&r.surface===surface&&r.case===el('event').value)
+ track=current.find(r=>r.rule===selected)
+ el('map').setAttribute('viewBox',[-.42,-.42,w+.84,h+.84].join(' '))
+ const line=(a,c,style='')=>'<polyline fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="'+c+'" stroke-width=".065" '+style+' points="'+a.map(([x,y])=>x+','+(h-y)).join(' ')+'"/>'
+ const pin=([x,y],n)=>'<circle cx="'+x+'" cy="'+(h-y)+'" r=".235" fill="#183f45"/><text x="'+x+'" y="'+(h-y+.086)+'" fill="white" text-anchor="middle" font-size=".24" font-weight="700">'+n+'</text>'
+ base='<defs><pattern id="gridm" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M0 1V0H1" stroke="#d8e3e2" stroke-width=".022" fill="none"/></pattern></defs><rect width="'+w+'" height="'+h+'" fill="#f5f8f7" stroke="#48676a" stroke-width=".065"/><rect width="'+w+'" height="'+h+'" fill="url(#gridm)"/>'
+ if(surface.endsWith('W'))base+='<rect fill="#eab560" opacity=".23" x="'+(surface==='SDW'?1.4:2.1)+'" width="1.6" height="'+h+'"/>'
+ for(const [x,y,u,v] of s.walls)base+='<rect x="'+x+'" y="'+(h-v)+'" width="'+(u-x)+'" height="'+(v-y)+'" fill="#465e66" rx=".04"/>'
+ base+=line(s.plan,'#899da0','stroke-dasharray=".13 .12"')
+ const pins=pin(s.home,'S')+s.stops.map((c,i)=>pin(c,1+i)).join('')
+ el('map').innerHTML=base+'<polyline id="driven" fill="none" stroke="#008d76" stroke-width=".057" stroke-linejoin="round"/>'+pins+'<circle id="pos" r=".293" stroke="#be4c20" stroke-width=".075" fill="none"  visibility="hidden"/>'
+ el('controls').hidden=el('time').hidden=!track
+ el('metrics').replaceChildren()
+ const st=el('status')
+ if(!track){
+  st.className='';st.textContent='历史地图 · 规划预览'
+  el('note').textContent='本轮只在 P81 至 P90 上复验。该图展示已核对的空间和三站路线，未加载历史轨迹。'
+  el('legend').textContent=s.family+'　·　'+s.legs+' 段规划　·　'+s.boxes+' 个障碍物'
+  return
+ }
+ const r=track
+ el('options').replaceChildren()
+ for(const [id,name] of Object.entries(rules)){
+   let b=document.createElement('button');b.textContent=name;b.className=id===selected?'on':''
+   b.onclick=()=>{selected=id;render()};el('options').append(b)
+ }
+ st.className=+r.strict||+r.loss_ok?'good':'bad'
+ st.textContent=+r.strict?'已返航 · 严格通过':+r.loss_ok?'已挂起 · 保持停止':!+r.started?'未启动 · 未停稳':'已挂起 · 到位复核未通过'
+ el('note').textContent=!+r.started?'启动前半秒的峰值速度 '+(+r.start_mm_s).toFixed(2)+' mm/s，超过 10 mm/s。未开始行进。':+r.loss_ok?'心跳超时，运动许可撤销。此后未重新放行。':r.rejected_deg?'航向偏差 '+(+r.rejected_deg).toFixed(3)+'° 加定位余量 '+(+r.pad_deg).toFixed(3)+'°，超过 5°。':r.site==='P82'&&r.rule==='ramp'&&r.model==='sr9'&&['D','DW'].includes(surface)?'停稳后短暂再超限，持续撤销许可。6.2 秒恢复。':'三站均已签收，起点返航已复核。'
+ function cell(label,value){el('metrics').innerHTML+='<div><small>'+label+'</small><b>'+value+'</b></div>'}
+ cell('拍照 / 签收',r.photos+' / '+r.points);cell('动作回执',r.acks+' / '+r.tasks)
+ cell('首次否决至停稳确认',r.settled_ms?(+r.settled_ms/1000).toFixed(2)+' s':'未行进')
+ cell('否决后最大偏移',r.stop_mm?(+r.stop_mm).toFixed(2)+' mm':'未行进')
+ cell('轮轴峰值需求',(+r.peak_nm).toFixed(2)+' N·m');cell('离障中心距下界',(+r.min_clearance_m).toFixed(3)+' m')
+ el('legend').textContent='停稳须连续 0.5 秒。偏移按 20 毫秒采样。回执和恢复使用 0.5 毫秒物理子步复核。'
+ el('scrub').max=r.path.length-1
+ el('snap').onclick=()=>{let ms=r.review_ms!==''?+r.review_ms:+r.veto_ms;el('scrub').value=r.path.findIndex(p=>p[0]>=ms);draw()}
+ el('scrub').value=r.path.length-1;draw()
+}
+function draw(){
+ const j=+el('scrub').value,p=track.path[j],h=state.size[1]
+ el('driven').setAttribute('points',track.path.slice(0,j+1).map(q=>q[1]/1000+','+(h-q[2]/1000)).join(' '))
+ el('pos').setAttribute('cx',p[1]/1000);el('pos').setAttribute('cy',h-p[2]/1000);el('pos').setAttribute('visibility','visible')
+ el('clock').textContent=(p[0]/1000).toFixed(1)+' / '+(+track.end_ms/1000).toFixed(1)+' s'
+ const a=track.receipts.filter(t=>t[0]<=p[0])
+ el('progress').textContent='已收 '+a.length+' 条回执　·　已签收 '+a.filter(t=>t[2]).length+' 站'
+}
+options('site',Object.fromEntries(sites.map(s=>[s.site,s.site+' '+s.label])))
+for(const s of sites){let b=document.createElement('button');b.title=s.label;b.textContent=s.site;if(s.origin!=='prior')b.className='measured';b.onclick=()=>jump(s.site);el('cases').append(b)}
+el('site').onchange=()=>jump(el('site').value)
+el('surface').onchange=()=>jump(state.site,el('surface').value,el('model').value,selected,el('event').value)
+el('model').onchange=el('event').onchange=render
+el('scrub').oninput=draw
+jump('P84','D','sr9','ramp','normal')
+</script></body></html>

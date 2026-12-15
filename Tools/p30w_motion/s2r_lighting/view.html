@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>P30W · 双摄仿真光照敏感性</title>
+<style>
+:root{--ink:#133443;--mint:#00695c;--line:#cededb;--note:#526872;--blue:#2674a1;--amber:#925115;--wine:#ae352d;--bg:#f3f6f5;font:14px/1.5 system-ui,"Noto Sans CJK SC",sans-serif;color:var(--ink);background:var(--bg);font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}
+body,p,h1,h2,h3,h4,figure{margin:0}
+main,nav{width:min(1380px,95%);margin:auto}
+header{background:#123341;color:white}
+nav,.row,.top,.inline,.group,.flex,.head,.tabs{display:flex;align-items:center;gap:10px}
+nav,.row,.head,.top,.tabs{justify-content:space-between}
+nav,.flex,.head,.tabs,.top{flex-wrap:wrap}
+nav{padding:12px 0}
+nav b{font:700 18px ui-monospace,monospace;letter-spacing:.09em}
+nav .meta{border-left:1px solid #7498a6;padding-left:13px;color:#c3e4e2;font-size:13px}
+button,select{font:inherit;min-width:0;max-width:100%;padding:6px 11px;cursor:pointer;background:white;color:var(--ink);border:1px solid var(--line);border-radius:6px}
+button:hover:enabled{border-color:var(--mint);box-shadow:0 0 0 1px var(--mint)}
+button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true],.primary{background:var(--mint);color:white;border-color:var(--mint)}
+nav button{border:1px solid #577886;background:#173a48;color:#d8f2ee}
+nav button[aria-pressed=true]{color:#123341;background:#e2f4f2;border-color:#e2f4f2}
+:focus-visible{outline:3px solid #117cce;outline-offset:2px}
+h1{font-size:clamp(23px,2.1vw,30px);line-height:1.35}
+h2{font-size:19px;line-height:1.4}
+h3{font-size:16px}
+.help,footer{font-size:13px;color:var(--note)}
+.mini{font-size:12px;color:var(--note)}
+main{padding:20px 0 38px}
+.top{margin:0 0 17px;gap:16px}
+.top .help{margin-top:4px}
+.totals{display:grid;grid-template-columns:repeat(4,auto);gap:clamp(16px,2vw,40px)}
+.totals div{padding-left:12px;border-left:2px solid #aacdc6;color:var(--note);font-size:12px}
+.totals b{display:block;font-size:22px;line-height:1.35;color:var(--ink);margin-top:2px}
+.card{background:white;min-width:0;border:1px solid var(--line);border-radius:12px;padding:17px}
+.spacer{margin-top:14px}
+.kicker{font-size:13px;color:var(--mint);margin-bottom:4px}
+#casePicker{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+#sample{min-width:230px}
+#controlBar{display:flex;align-items:center;justify-content:space-between;margin:12px 0;gap:7px;flex-wrap:wrap}
+.filters{display:flex;flex-wrap:wrap;gap:5px}
+.filters button,#controlBar button,#reading button{font-size:13px;padding:5px 10px}
+#filters{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+#count{font-size:13px;color:var(--note)}
+#gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.frame{min-width:0;background:#f7f9f8;overflow:hidden;border:1px solid var(--line);border-radius:9px}
+.frame .row,.frame .head{padding:10px 12px}
+.frame h3{font-size:15px}
+.badge{font-size:12px;font-weight:650;padding:4px 8px;border-radius:5px;color:#365a6b;background:#e5edf1;display:inline-block}
+[data-tone=good]{background:#dcf2eb;color:#006554}
+[data-tone=warn]{background:#ffecd0;color:#87460f}
+[data-tone=bad]{background:#fce4e1;color:#9c302a}
+.picture{display:block;position:relative;border:0;border-radius:0;background:#172f39;width:100%;padding:0;cursor:zoom-in}
+.picture:focus-visible{outline-offset:-3px}
+img{width:100%;aspect-ratio:16/9;image-rendering:pixelated;display:block}
+.overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.edgePane{padding:0 12px 11px}
+.tiles{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;margin:0 0 7px}
+.tiles button{height:29px;font:600 12px ui-monospace,monospace;background:#dfedeb;border:1px solid transparent;color:#1b5b5b;padding:0;border-radius:4px}
+.tiles button.flat{color:#7f4108;background:#fee6bd}
+.tiles button[aria-pressed=true]{box-shadow:0 0 0 2px #1b5965;border-color:white}
+.notice{display:flex;align-items:flex-start;gap:12px;margin:13px 0 0;flex-wrap:wrap}
+.notice p{flex:1;min-width:220px;font-size:14px;line-height:1.6}
+.note-box{background:#f0f5f4;border-left:3px solid #82b7aa;padding:10px 12px;margin-top:10px}
+.secondary{font-size:13px;padding:6px 11px}
+#reading{display:grid;grid-template-columns:minmax(275px,1fr) minmax(520px,1.75fr);gap:20px;align-items:center}
+#reading .help{margin-top:8px}
+#reading .group{margin-top:11px}
+#legend{display:flex;gap:13px;align-items:center;font-size:12px;color:var(--note);flex-wrap:wrap;margin-top:10px}
+#legend i{display:inline-block;width:11px;height:10px;margin-right:4px;background:#ffdb9e}
+#legend span+span i{background:#c6e3df}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:7px 6px;border-bottom:1px solid #e2eae7}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:500;font-size:12px;color:var(--note)}
+#probeTable td.big{font-weight:700;color:var(--blue)}
+#probeTable td.flat{font-weight:600;color:var(--amber)}
+#probeTable tr:last-child td,#matrix tr:last-child td{border:none}
+#source{font-size:13px;color:var(--mint)}
+details{margin-top:13px;padding-top:10px;border-top:1px solid var(--line)}
+summary{cursor:pointer;color:var(--mint);font-size:13px}
+code{display:block;overflow-wrap:anywhere;font:12px/1.45 ui-monospace,monospace;margin:4px 0}
+#proof p{margin-top:8px;font-size:13px;color:var(--note)}
+#diagnosis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+#diagnosis .note-box{font-size:14px}
+#method p{margin-top:7px}
+.scroll{overflow-x:auto;max-width:100%}
+#compact{display:none}
+#chooseGroup{margin:12px 0 7px}
+#tinySummary{margin:4px 0 9px}
+#tinySummary td:last-child{font-weight:650}
+#changes{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+#changes button{font-size:12px;padding:4px 7px}
+#paired{margin:11px 0 9px;min-width:710px}
+#paired tr:last-child td{background:#eef5f3;color:#164b47;font-weight:650}
+#paired th,#paired td{white-space:nowrap}
+.tally{display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-top:9px}
+.tally strong{font-size:19px;display:block}
+.tally div{color:var(--note);font-size:12px}
+.tally strong{color:var(--ink)}
+#siteGrid{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:5px;margin:11px 0}
+#siteGrid button{font:600 14px/1.35 ui-monospace,monospace;padding:7px 3px}
+#siteGrid button[aria-pressed=true]{background:#e1f3ed;color:var(--mint);outline:2px solid var(--mint)}
+#siteGrid span{width:78%;display:flex;gap:3px;margin:5px auto 0}
+#siteGrid i{height:5px;border-radius:2px;flex:1}
+.same{background:#91a1a7}
+.kept{background:#367bb1}
+.gained{background:#00886b}
+.lost{background:#c45735}
+#keys{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--note)}
+#keys i{display:inline-block;width:10px;height:7px;margin-right:4px}
+#duel{display:grid;grid-template-columns:minmax(290px,1fr) minmax(520px,1.7fr);gap:20px;align-items:start}
+#duel .help{margin:8px 0}
+#duel h3{margin-top:10px}
+#trial{margin-bottom:6px}
+#matrix td:last-child{font-weight:650}
+#details .head{padding-bottom:9px;border-bottom:1px solid var(--line)}
+#pairButtons{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px}
+#pairButtons button{font-size:12px;padding:4px 8px}
+#frameTimes{margin:12px 0 0}
+footer{margin-top:15px;line-height:1.65}
+dialog{width:min(790px,95vw);border-radius:12px;padding:16px;color:var(--ink);border:1px solid var(--line)}
+dialog::backdrop{background:#07202bce}
+dialog .picture{margin:10px 0;cursor:auto}
+dialog #zoomHelp{margin-top:7px}
+[hidden]{display:none!important}
+@media(max-width:1220px){
+.card{padding:14px}
+#gallery{gap:8px}
+.frame h3{font-size:14px}
+.frame .row,.frame .head{padding:8px}
+.edgePane{padding:0 8px 9px}
+#siteGrid{grid-template-columns:repeat(8,minmax(0,1fr))}
+.totals{gap:18px}
+.totals b{font-size:20px}
+}
+@media(max-width:960px){
+#reading,#duel,#diagnosis{grid-template-columns:1fr;gap:12px}
+.frame .row{flex-wrap:wrap;gap:4px}
+.frame .head{gap:6px}
+.tiles{gap:2px}
+.tiles button{font-size:11px}
+.frame .mini{font-size:11px}
+}
+@media(max-width:840px){
+#aggregate{display:none}
+#compact{display:block}
+}
+@media(max-width:770px){
+main,nav{width:94%}
+main{padding-top:15px}
+#gallery{grid-template-columns:repeat(2,minmax(0,1fr))}
+.frame:last-child{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr;align-items:center}
+.frame:last-child .head{grid-area:1 / 2}
+.frame:last-child .picture{grid-area:1 / 1 / 3 / 2}
+.frame:last-child .edgePane{grid-area:2 / 2}
+.frame:last-child .row{display:none}
+.frame:last-child .mini{font-size:12px}
+.frame h3{font-size:13px}
+.badge{font-size:11px;padding:3px 5px}
+#siteGrid{grid-template-columns:repeat(6,minmax(0,1fr))}
+#casePicker{width:100%}
+#sample{min-width:100px;flex:1}
+.totals{grid-template-columns:repeat(4,minmax(0,1fr));width:100%;gap:7px}
+.totals div{padding-left:6px}
+.totals b{font-size:17px}
+.totals div{font-size:11px}
+#detailPicker{order:2}
+#probeTable{font-size:13px}
+th,td{padding:7px 4px}
+}
+@media(max-width:600px){
+.top{gap:13px}
+.group,.inline{gap:6px}
+nav{gap:8px}
+nav .group{display:grid;grid-template-columns:1fr 1fr;width:100%}
+nav button{font-size:13px;padding:6px}
+#overlayBtn{font-size:12px}
+#siteGrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+#siteGrid button{font-size:13px}
+#reading,#duel{grid-template-columns:minmax(0,1fr)}
+#gallery{gap:6px}
+#sample{font-size:13px}
+#sampleTitle{font-size:17px}
+.tiles{grid-template-columns:repeat(6,minmax(0,1fr));row-gap:4px}
+.tiles button{height:23px}
+.frame .head{display:flex;font-size:12px}
+.frame:last-child .mini{font-size:11px}
+.frame .row{font-size:12px}
+#matrix,#probeTable{font-size:12px}
+#probeTable th,#matrix th{font-size:11px}
+#paired{font-size:12px}
+#probeTable td:first-child{min-width:46px}
+#detailPicker,#sitePicker{width:100%}
+#sitePicker select{flex:1}
+}
+@media(max-width:460px){
+.card{padding:10px}
+.totals{grid-template-columns:1fr 1fr;gap:9px}
+#detailPicker button,#filters button,#controlBar button{font-size:12px;padding:5px 7px}
+#legend{gap:8px}
+#frameSource{font-size:12px}
+.frame .head{gap:3px}
+#probeTable th,#probeTable td{padding:6px 2px}
+#probeTable th{font-size:10px}
+#method h3{font-size:15px}
+#count{font-size:12px}
+#siteGrid button{font-size:13px}
+#keys{gap:7px}
+#matrix td{padding:6px 3px}
+.tally{gap:12px}
+.tally strong{font-size:16px}
+#reason{font-size:13px}
+}
+@media(max-width:340px){
+#sampleTitle{font-size:16px}
+.frame h3{font-size:12px}
+.frame .head,.frame .row{padding:6px}
+.edgePane{padding:0 6px 7px}
+#probeTable td{font-size:11px}
+}
+</style>
+</head>
+<body>
+<header><nav>
+ <div class="inline"><b>P30W</b><span class="meta">仿真实验室 · C0-HW0D3</span></div>
+ <div class="group"><button id="imageTab">01　同曝光对照</button><button id="runTab">02　闭环重跑</button></div>
+</nav></header>
+<main>
+ <div class="top">
+  <div><h1>双摄仿真光照敏感性</h1><p class="help" id="intro"></p></div>
+  <div class="totals">
+   <div>原无效帧样本<b id="original"></b></div>
+   <div>换光后仍无效<b id="remaining"></b></div>
+   <div>暗遮挡判无效<b id="covered"></b></div>
+   <div>闭环筛查通过<b id="accepted"></b></div>
+  </div>
+ </div>
+ <section id="diagnostic">
+  <div class="card">
+   <div class="head">
+    <div><p class="kicker" id="frameSource"></p><h2 id="sampleTitle"></h2></div>
+    <div id="casePicker"><button id="prev" aria-label="上一个样本">←</button><select id="sample" aria-label="帧样本"></select><button id="next" aria-label="下一个样本">→</button></div>
+   </div>
+   <div id="controlBar">
+    <div class="flex"><div id="filters" class="filters"><button data-filter="all">全部</button><button data-filter="changed">已改判</button><button data-filter="same">仍无效</button><button data-filter="front">前摄</button><button data-filter="rear">后摄</button><button data-filter="last">未恢复段</button></div><span id="count"></span></div>
+    <button id="overlayBtn">显示采样点</button>
+   </div>
+   <div id="gallery"></div>
+   <div class="notice"><p id="takeaway"></p><button id="toRun" class="primary secondary">查看同图闭环 →</button></div>
+  </div>
+  <article class="card spacer" id="reading">
+   <div>
+    <div class="head"><h3>边缘列差值</h3><div class="group" id="side"><button data-side="0">左侧</button><button data-side="1">右侧</button></div></div>
+    <p class="help">每列比较三对行，取各对 RGB 通道的最大绝对差。三项均 ≤ 18 记作平坦。任一侧 12 列中至少 10 列平坦就会触发六行检查。先判整幅亮度、红标与侧边暗列。</p>
+    <div id="legend"><span><i></i>平坦列</span><span><i></i>有起伏</span>点击列号检查数值，点击画面放大。</div>
+   </div>
+   <div class="scroll">
+    <table id="probeTable">
+     <thead><tr><th id="column"></th><th>行 6/47</th><th>14/39</th><th>22/31</th><th>全列极差</th></tr></thead>
+     <tbody></tbody>
+    </table>
+    <p class="mini">行、列从 0 起算。全列极差取 54 行各颜色通道的最大极差，仅供复核。</p>
+   </div>
+  </article>
+  <article class="card spacer">
+   <div id="diagnosis">
+    <div id="method"><h3>固定轨迹能说明什么</h3><p class="help" id="pixelSummary"></p><p class="help">固定机身位姿、镜头、时刻和检测规则。新光照模拟 3 m 间距的顶灯、环境光及镜头边缘衰减，未模拟自动曝光或噪声。遮挡对照在原触发侧覆盖 12 列深色像素，不能代表带纹理的真实遮挡。</p></div>
+    <div><h3>这张图对应的原任务</h3><p class="note-box" id="link"></p><p class="help" id="linkNote"></p></div>
+   </div>
+   <details><summary>图像与来源摘要</summary><div id="proof"></div></details>
+  </article>
+ </section>
+ <section id="closed" hidden>
+  <article class="card">
+   <div class="head"><div><p class="kicker">独立物理重跑 · 原光照 → 新光照</p><h2>沿相同任务重新积分</h2></div><div class="tally"><div>三项均通过的地图<strong id="allPass"></strong></div><div>受无效帧影响的任务<strong id="affected"></strong></div></div></div>
+   <div id="aggregate" class="scroll" tabindex="0" role="region" aria-label="闭环对照汇总">
+    <table id="paired">
+     <thead><tr><th>任务</th><th>流程完成</th><th>筛查通过</th><th>无效图像</th><th>误停后恢复</th><th>对应等待 s</th><th>未恢复</th></tr></thead>
+     <tbody></tbody>
+    </table>
+   </div>
+   <div id="compact"><div class="filters" id="chooseGroup"></div>
+   <table id="tinySummary"><thead><tr><th>核对项</th><th>原光照</th><th>新光照</th></tr></thead><tbody></tbody></table>
+   </div>
+   <p class="help" id="transition"></p><div id="changes"></div>
+   <p class="note-box">本表按相同地图、路线、时钟与脚本重新运行 MuJoCo。误停后恢复按无效图起始且已经恢复的等待段计数。段内多张无效图只计一次。尚未恢复的等待单列，不计入对应等待时长。</p>
+  </article>
+  <article class="card spacer">
+   <div class="head"><h2>选择地图</h2><div id="sitePicker" class="group"><button id="prevSite" aria-label="上一张地图">←</button><select id="site" aria-label="闭环地图"></select><button id="nextSite" aria-label="下一张地图">→</button></div></div>
+   <div id="siteGrid"></div>
+   <div id="keys">每格从左到右为空场、单穿、后向。<span><i class="gained"></i>新通过</span><span><i class="kept"></i>两次通过</span><span><i class="same"></i>两次未过</span><span><i class="lost"></i>退回未过</span></div>
+  </article>
+  <article class="card spacer" id="duel">
+   <div id="details">
+    <div class="head"><div><p class="kicker">闭环任务</p><h2 id="trial"></h2></div><span id="delta" class="badge"></span></div>
+    <div class="filters" id="groups"></div>
+    <p class="help" id="reason"></p>
+    <div id="frameTimes"><h3>原轨迹无效帧</h3><p class="help" id="jumpHint"></p><div id="pairButtons"></div></div>
+   </div>
+   <div class="scroll"><table id="matrix"><thead><tr><th>核对项</th><th>原光照</th><th>新光照</th></tr></thead><tbody></tbody></table></div>
+  </article>
+ </section>
+ <footer>仅限本轮 W 系列地图的离线仿真回归。照明是模拟参数，未做实机光度标定。完成三站和返航不等于通过筛查。画面改判不能直接推算少停了多久，闭环差异也不能归为控制器升级。</footer>
+</main>
+<dialog id="zoom"><div class="row"><h3 id="zoomTitle"></h3><button id="close">关闭</button></div><div class="picture"><img id="photo" alt="放大的仿真图像"><svg class="overlay" id="bigOverlay" viewBox="0 0 960 540"></svg></div><div class="head"><span class="help" id="zoomHelp"></span><button id="toggleZoom" class="secondary">显示采样点</button></div><code id="zoomHash"></code></dialog>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+'use strict'
+const $=id=>document.getElementById(id),all=q=>Array.from(document.querySelectorAll(q))
+const db=JSON.parse($('data').textContent),samples=db.samples,variants=db.variants,tasks=db.tasks,ids=Object.keys(tasks)
+const groups=db.groups,rows=ids.flatMap(k=>groups.map(g=>tasks[k][g]).filter(Boolean))
+const names={old:'原光照',lit:'新光照',cover:'新光照 + 暗遮挡'}
+const aliases={old:'原光照',lit:'新光照',cover:'暗遮挡'}
+const labels=['未报异常 0','红标 1','无效 2']
+const causes={complete:'走完流程',action_timeout:'动作超时',hold_timeout:'暂停超时',geometry_outside_arrival:'到位复核未过',drift_rotation:'转向漂移'}
+const states={same:'两次未过',kept:'两次通过',gained:'新通过',lost:'退回未过'}
+const links={start:'无效图在一次等待开始时送达，此后已经恢复。',during:'无效图在一次等待期间送达，不另计一次误停。',terminal_start:'无效图触发了一段未恢复的等待。',terminal_repeat:'无效图落在尚未恢复的等待里，不另计一次。',unlinked:'未关联到明确的等待开始时刻。'}
+const text=(id,value)=>{$(id).textContent=value}
+const node=(tag,x)=>{const n=document.createElement(tag);if(x!=null)n.textContent=x;return n}
+const pressed=(b,x)=>b.setAttribute('aria-pressed',String(x))
+const fmt=t=>(t/1000).toFixed(3)+' s'
+const sec=t=>(t/1000).toFixed(2)
+const count=(array,fn)=>array.filter(fn).length
+const both=(a,b)=>a+' → '+b
+const sum=(array,v,key)=>array.reduce((n,r)=>n+r[v][key],0)
+const total=(set,key,format=String)=>both(format(sum(set,'old',key)),format(sum(set,'lit',key)))
+const ratio=(n,N)=>n+'/'+N
+const tone=(el,x,v)=>{el.textContent=x;el.dataset.tone=v}
+const png=q=>'data:image/png;base64,'+db.images[q.image]
+const sideName=x=>x?'右':'左'
+const sampleTitle=f=>f.site+' · '+f.group+' · '+db.lenses[f.cam]+' · '+fmt(f.stamp_ms)
+const rgb=(id,s)=>{for(const [name,v] of s){$(id).append(node('p',name),node('code',v))}}
+const condition=r=>r.old.qualified?(r.lit.qualified?'kept':'lost'):(r.lit.qualified?'gained':'same')
+const numberReplaced=s=>count(s,d=>d.lit.code!==2)
+const fromLens=x=>samples.filter(d=>d.cam===x)
+const num=samples.length
+const imgs=(k,v)=>count(samples,a=>a[k].code===v)
+const screens=rows.filter(r=>r.old.unknown)
+text('intro',ids.length+' 张地图 · '+rows.length+' 条闭环对照 · 诊断样本只取原判无效图')
+text('original',num+' 张')
+text('remaining',ratio(imgs('lit',2),num))
+text('covered',ratio(imgs('cover',2),num))
+text('accepted',both(...['old','lit'].map(v=>ratio(sum(rows,v,'qualified'),rows.length))))
+const remap=db.lenses.map((nm,i)=>{const data=fromLens(i);return nm+' '+ratio(numberReplaced(data),data.length)+' 改判'})
+text('pixelSummary','样本来自 '+screens.length+' 条旧任务。'+remap.join('，')+'。这里按帧计数，不包含原本有效的帧。')
+text('linkNote','原流程记录到 '+sum(rows,'old','extra')+' 次无效图触发后恢复的等待，另有 '+sum(rows,'old','terminal')+' 次未恢复。相邻时刻可能属于同一等待段。')
+let active=0,sample,side=0,column=0,visible=[],overlay=false,zoomed=null,site=ids[0],group=groups[0]
+const cards={}
+for(const v of variants){
+ const card=node('figure'),head=node('div'),image=node('img'),badge=node('span'),button=node('button')
+ const canvas=document.createElementNS('http://www.w3.org/2000/svg','svg')
+ const counts=node('div'),cause=node('b'),numbers=node('span'),foot=node('div'),tiles=node('div'),note=node('p')
+ card.className='frame';card.dataset.variant=v;head.className='head';badge.className='badge'
+ head.append(node('h3',names[v]),badge)
+ button.className='picture';button.setAttribute('aria-label','放大'+names[v])
+ image.alt=names[v]+'仿真图像';image.id='img-'+v
+ canvas.setAttribute('viewBox','0 0 960 540');canvas.classList.add('overlay');canvas.setAttribute('aria-hidden','true')
+ button.append(image,canvas);button.onclick=()=>zoom(v)
+ counts.className='row';counts.append(cause,numbers)
+ numbers.className='mini';foot.className='edgePane';tiles.className='tiles';note.className='mini'
+ for(let j=0;j<12;j++){
+  const tile=node('button');tile.dataset.col=j
+  tile.onclick=()=>{column=j;detail()}
+  tiles.append(tile)
+ }
+ foot.append(tiles,note)
+ card.append(head,button,counts,foot)
+ $('gallery').append(card)
+ cards[v]={image,canvas,cause,numbers,tiles,badge,note}
+}
+function svg(parent,tag,attrs){
+ const item=document.createElementNS('http://www.w3.org/2000/svg',tag)
+ for(const [k,v] of Object.entries(attrs))item.setAttribute(k,v)
+ parent.append(item)
+}
+function draw(canvas,record){
+ canvas.replaceChildren()
+ canvas.style.display=overlay?'block':'none'
+ if(!overlay)return
+ const base=side?84:0
+ svg(canvas,'rect',{x:base*10+1,y:1,width:118,height:538,fill:'none',stroke:'#fff','stroke-width':2})
+ svg(canvas,'rect',{x:(base+column)*10,y:0,width:10,height:540,fill:'#66fbff','fill-opacity':.35,stroke:'#39f4ff','stroke-width':2})
+ for(let j=0;j<12;j++){
+  const x=(base+j)*10+5
+  for(const [k,pair] of db.rows.entries()){
+   const good=record.diffs[side][j][k]<=18
+   for(const y of pair)svg(canvas,'circle',{cx:x,cy:y*10+5,r:j===column?4.7:3.1,fill:good?'#ffcc65':'#69fbea',stroke:'#122c36','stroke-width':1.4})
+  }
+ }
+}
+function overlays(){
+ for(const n of ['overlayBtn','toggleZoom']){
+  pressed($(n),overlay);text(n,overlay?'隐藏采样点':'显示采样点')
+ }
+ for(const k of variants)draw(cards[k].canvas,sample[k])
+ if(zoomed)draw($('bigOverlay'),sample[zoomed])
+}
+$('toggleZoom').onclick=$('overlayBtn').onclick=()=>{overlay=!overlay;overlays()}
+function zoom(v){
+ zoomed=v
+ text('zoomTitle',sample.site+' · '+names[v]);text('zoomHelp',db.lenses[sample.cam]+' · '+fmt(sample.stamp_ms)+' · 原始像素 96 × 54')
+ text('zoomHash','RGB SHA-256  '+sample[v].pixels);$('photo').src=png(sample[v])
+ draw($('bigOverlay'),sample[v]);$('zoom').showModal()
+}
+$('close').onclick=()=>$('zoom').close()
+$('zoom').onclose=()=>{zoomed=null;$('photo').removeAttribute('src')}
+function detail(){
+ const base=side?84:0,body=$('probeTable').tBodies[0]
+ text('column','第 '+(base+column)+' 列')
+ body.replaceChildren()
+ for(const b of all('[data-side]'))pressed(b,+b.dataset.side===side)
+ for(const v of variants){
+  const card=cards[v],d=sample[v],ds=d.diffs[side]
+  for(const [i,b] of Array.from(card.tiles.children).entries()){
+   const value=Math.max(...ds[i])
+   b.textContent=base+i
+   b.classList.toggle('flat',value<=18)
+   b.title=names[v]+' · 第 '+(base+i)+' 列，三对行的最大差值 '+value
+   b.setAttribute('aria-label',b.title)
+   pressed(b,column===i)
+  }
+  const row=body.insertRow();row.insertCell().textContent=aliases[v]
+  for(const value of ds[column]){
+   const td=row.insertCell()
+   td.textContent=value;td.className=value>18?'big':'flat'
+  }
+  row.insertCell().textContent=d.span[side][column]
+  const change=v==='old'?'原触发侧为'+sideName(sample.side)+'边':v==='lit'?'较原图差异 '+d.changed+' 像素':'较新光照差异 '+d.changed+' 像素'
+  card.note.textContent=sideName(side)+'侧平坦 '+d.counts[side]+'/12 · '+change
+ }
+ overlays()
+}
+function focusSide(i){
+ side=i
+ const f=sample.old.diffs[i],g=sample.lit.diffs[i]
+ const changed=f.findIndex((a,j)=>Math.max(...a)<=18&&Math.max(...g[j])>18)
+ column=changed<0?Math.max(0,f.findIndex(a=>Math.max(...a)<=18)):changed
+ detail()
+}
+for(const b of all('[data-side]'))b.onclick=()=>focusSide(+b.dataset.side)
+function choose(index){
+ active=index;sample=samples[index]
+ $('sample').value=String(index)
+ text('sampleTitle',sampleTitle(sample))
+ text('frameSource','同轨迹、同曝光 · 配对时隙 '+sample.slot_ms+' ms · '+(sample.cam?'后摄早 4 ms':'前摄按时隙曝光'))
+ text('count','第 '+(visible.indexOf(index)+1)+' / '+visible.length+' 张')
+ for(const v of variants){
+  const item=cards[v],f=sample[v]
+  item.image.src=png(f)
+  item.cause.textContent=f.cause
+  item.numbers.textContent='平坦列　左 '+f.counts[0]+'　右 '+f.counts[1]
+  tone(item.badge,labels[f.code],f.code===0?'good':f.code===1?'bad':'warn')
+ }
+ const original=sample.old.counts[sample.side],lit=sample.lit.counts[sample.side]
+ const why=sample.lit.code===2?'正常场景换光后仍被拒绝。':sample.lit.code===1?'换光后出现红标判读。':'同一视角换光后不再触发边缘检查。'
+ const cover=sample.cover.code===2?'注入暗遮挡后判为无效。':'注入暗遮挡后未能判为无效。'
+ text('takeaway',sideName(sample.side)+'侧平坦列从 '+original+' 列变为 '+lit+' 列。'+why+cover)
+ text('link',links[sample.link])
+ $('proof').replaceChildren()
+ rgb('proof',[['样本编号',sample.id],['看板.json SHA-256',db.source]])
+ for(const v of variants)rgb('proof',[[names[v]+' · 像素 SHA-256',sample[v].pixels],[names[v]+' · PNG SHA-256',sample[v].image]])
+ focusSide(sample.side)
+}
+const choices={all:r=>true,changed:r=>r.lit.code!==2,same:r=>r.lit.code===2,front:r=>!r.cam,rear:r=>r.cam===1,last:r=>r.link.startsWith('terminal')}
+function filter(key,index=active){
+ visible=samples.map((s,i)=>i).filter(i=>choices[key](samples[i]))
+ $('sample').replaceChildren(...visible.map(i=>new Option(sampleTitle(samples[i]),i)))
+ for(const b of all('[data-filter]')){
+  b.disabled=!samples.some(choices[b.dataset.filter]);pressed(b,b.dataset.filter===key)
+ }
+ choose(visible.includes(index)?index:visible[0])
+}
+function step(delta){
+ choose(visible[(visible.indexOf(active)+delta+visible.length)%visible.length])
+}
+$('sample').onchange=e=>choose(+e.target.value)
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1)
+for(const b of all('[data-filter]'))b.onclick=()=>filter(b.dataset.filter)
+function mode(loop){
+ $('diagnostic').hidden=loop;$('closed').hidden=!loop
+ pressed($('imageTab'),!loop);pressed($('runTab'),loop)
+ window.scrollTo(0,0)
+}
+$('imageTab').onclick=()=>mode(false);$('runTab').onclick=()=>mode(true)
+$('toRun').onclick=()=>{select(sample.site,sample.group);mode(true)}
+function rate(group,key){
+ return both(...['old','lit'].map(v=>ratio(sum(group,v,key),group.length)))
+}
+const stats=$('paired').tBodies[0]
+for(const k of [...groups,'全组']){
+ const group=k==='全组'?rows:rows.filter(r=>r.group===k)
+ if(!group.length)continue
+ const row=stats.insertRow()
+ for(const value of [k,rate(group,'complete'),rate(group,'qualified'),total(group,'unknown'),total(group,'extra'),total(group,'wait_ms',sec),total(group,'terminal')])row.insertCell().textContent=value
+}
+text('allPass',both(...['old','lit'].map(v=>ratio(count(ids,id=>groups.every(g=>tasks[id][g]?.[v].qualified)),ids.length))))
+text('affected',both(...['old','lit'].map(v=>ratio(count(rows,r=>r[v].unknown>0),rows.length))))
+const gained=rows.filter(r=>condition(r)==='gained'),lost=rows.filter(r=>condition(r)==='lost')
+text('transition','闭环逐任务筛查有 '+gained.length+' 条新通过，'+lost.length+' 条退回未过。机身路径会随控制变化，不能与固定轨迹样本逐帧相减。')
+for(const r of [...gained,...lost]){
+ const b=node('button',r.site+' · '+r.group+' '+states[condition(r)])
+ b.onclick=()=>{select(r.site,r.group);$('duel').scrollIntoView({block:'center'})}
+ $('changes').append(b)
+}
+function compact(g){
+ const index=g==='全组'?3:groups.indexOf(g)
+ const source=stats.rows[index]
+ if(!source)return
+ for(const b of all('[data-scope]'))pressed(b,b.dataset.scope===g)
+ const display=$('tinySummary').tBodies[0]
+ display.replaceChildren()
+ for(const cell of Array.from(source.cells).slice(1)){
+  const row=display.insertRow()
+  row.insertCell().textContent=$('paired').tHead.rows[0].cells[cell.cellIndex].textContent
+  for(const v of cell.textContent.split(' → '))row.insertCell().textContent=v
+ }
+}
+for(const g of ['全组',...groups]){
+ const b=node('button',g);b.dataset.scope=g;b.onclick=()=>compact(g)
+ $('chooseGroup').append(b)
+}
+compact('全组')
+const buttons={},tabs={}
+for(const id of ids){
+ const b=node('button',id),bar=node('span')
+ b.dataset.site=id
+ const tags=[]
+ for(const k of groups){
+  const r=tasks[id][k],dot=node('i')
+  if(r){dot.className=condition(r);tags.push(k+states[condition(r)])}
+  bar.append(dot)
+ }
+ b.append(bar);b.title=id+' · '+tags.join(' / ');b.setAttribute('aria-label',b.title)
+ b.onclick=()=>select(id,group,true)
+ $('siteGrid').append(b);buttons[id]=b
+ $('site').add(new Option(id,id))
+}
+for(const k of groups){
+ const b=node('button',k)
+ b.dataset.group=k;tabs[k]=b
+ b.onclick=()=>select(site,k)
+ $('groups').append(b)
+}
+$('site').onchange=e=>select(e.target.value,group)
+$('prevSite').onclick=()=>select(ids[(ids.indexOf(site)+ids.length-1)%ids.length],group)
+$('nextSite').onclick=()=>select(ids[(ids.indexOf(site)+1)%ids.length],group)
+function select(id,k,scroll=false){
+ site=id;group=tasks[id][k]?k:Object.keys(tasks[id])[0]
+ const r=tasks[site][group],tag=condition(r)
+ $('site').value=site
+ for(const [v,b] of Object.entries(buttons))pressed(b,v===site)
+ for(const [v,b] of Object.entries(tabs)){pressed(b,v===group);b.disabled=!tasks[site][v]}
+ text('trial',site+' · '+group)
+ tone($('delta'),states[tag],tag==='lost'?'bad':tag==='same'?'warn':'good')
+ const cells=[
+  ['流程结果',x=>causes[x.reason]||x.reason],
+  ['筛查结果',x=>x.status],
+  ['判读一致且签收',x=>x.panels+'/3'],
+  ['全程双摄帧对',x=>x.frames.toLocaleString('en-US')],
+  ['无效图像',x=>x.unknown],
+  ['总恢复次数',x=>x.restarts],
+  ['误停后恢复',x=>x.extra],
+  ['对应等待 s',x=>sec(x.wait_ms)],
+  ['未恢复次数',x=>x.terminal],
+  ['任务时长 s',x=>sec(x.end_ms)]]
+ const body=$('matrix').tBodies[0];body.replaceChildren()
+ for(const [name,get] of cells){
+  const row=body.insertRow()
+  for(const value of [name,get(r.old),get(r.lit)])row.insertCell().textContent=value
+ }
+ text('reason','总恢复次数包括计划中的避让。无效图像按前后两路各自的判读计数。任务时长可能因提前终止而变短。')
+ text('jumpHint',r.samples.length?'选择原曝光时刻查看光照对比。新轨迹不一定在同一时刻经过此处。':'原任务无无效帧，没有同曝光抽样。')
+ $('pairButtons').replaceChildren()
+ for(const i of r.samples){
+  const f=samples[i],b=node('button',db.lenses[f.cam]+' '+fmt(f.stamp_ms))
+  b.dataset.jump=i;b.onclick=()=>{filter('all',i);mode(false)}
+  $('pairButtons').append(b)
+ }
+ if(scroll&&innerWidth<780)$('duel').scrollIntoView({block:'start'})
+}
+const initial=Math.max(0,samples.findIndex(choices.changed))
+filter('all',initial)
+select(sample.site,sample.group)
+mode(false)
+</script>
+</body></html>

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>P30W · 百图巡检对照</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.55 system-ui,sans-serif;color:#183545;background:#f3f5f3;margin:0}
+main{max-width:1230px;margin:auto;padding:24px}h1,h2,h3,p{margin:0 0 8px}h1{font-size:clamp(22px,3vw,34px)}h2{font-size:22px}
+small,.sub{color:#496475}small{font-size:13px}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+nav{margin:14px 0}button,select{cursor:pointer;font:inherit;max-width:100%;background:white;border:1px solid #cbd8db;border-radius:8px;padding:7px 12px;color:#183545}
+button:hover,button[aria-pressed=true]{background:#173950;color:#fff}button:disabled{opacity:.5;cursor:default}select{flex:1 1 195px;min-width:0}
+.grid{display:grid;grid-template-columns:1.28fr 1fr;gap:16px}.card{background:white;border:1px solid #dae3e5;border-radius:14px;padding:20px;min-width:0}
+#map{display:block;width:100%;max-height:432px;margin:10px auto}input{width:100%;accent-color:#007e78;margin:13px 0}
+strong,b,output,table{font-variant-numeric:tabular-nums}.key{border-left:3px solid #008376;padding-left:13px}
+.b{color:#3459b4}.p{color:#a14812}table{width:100%;border-collapse:collapse;margin:14px 0}th,td{text-align:right;border-bottom:1px solid #e3ebed;padding:8px 2px}th:first-child,td:first-child{text-align:left}
+#bars{display:flex;gap:2px;height:136px;align-items:end;background:repeating-linear-gradient(0deg,#e2e8eb 0 1px,transparent 1px 25%);margin:9px 0}
+#bars button{flex:1;border:none;padding:0;background:transparent;display:flex;align-items:end;height:100%;min-width:0;border-radius:0}
+#bars button:hover{background:#e1eaea}i{display:block;width:50%}#detail{margin:12px 0;padding:12px 14px;background:#f6f6ee;border-radius:6px}
+footer{padding:16px 0;color:#486170;font-size:14px}#hint{min-height:46px}#at{font-size:18px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}main{padding:12px}.card{padding:14px}button,select{font-size:14px;padding:6px 9px}#map{max-height:350px}body{font-size:14px}}
+</style>
+<main>
+<header><div><small>P30W-C0-HW0D3　 /　 MuJoCo　 /　 SR9</small><h1>100 个巡检场景的到位对照</h1></div>
+<div class="key"><strong>原策略 94 图　候选 95 图</strong><br><small>恢复 3 图，新增失败 2 图。保留原策略。</small></div></header>
+<nav id="nav"><button data-k="all">全部 100</button><button data-k="novel">新图 20</button><button data-k="lost">新增失败 2</button><button data-k="won">恢复 3</button><button data-k="both">均失败 3</button><select id="sel" aria-label="巡检场景"></select></nav>
+<div class="grid">
+<section class="card"><div class="row"><h2 id="title"></h2><small id="kind"></small></div><p class="sub" id="challenge"></p>
+<svg id="map" role="img" aria-label="机身中心运动轨迹，图中一格一米"></svg>
+<div class="row"><b class="b">● 原策略</b><b class="p">◆ 候选</b><small>起点 S　点检 1–3　每格 1 m</small></div>
+<input type="range" id="time" min="0" step="20" aria-label="同一任务经过时间">
+<div class="row"><output id="at"></output><button id="change">首个修正</button><button id="end">查看终点</button></div>
+<small id="motion"></small></section>
+<section class="card">
+<h2>全程结果</h2><div class="sub" id="detail"></div>
+<table><thead><tr><th>指标</th><th class="b">原策略</th><th class="p">候选</th></tr></thead><tbody id="scores"></tbody></table>
+<div class="row"><b>到位航向绝对误差</b><small>0 至 6°</small></div>
+<div id="bars"></div><small>从左至右为任务步骤。点选柱组跳到判定时刻，缺测留空。</small>
+<div id="hint"></div><small id="pair"></small>
+</section></div>
+<footer>仅离线仿真。地图按障碍占地绘制，两条轨迹各自按仿真时间对齐，提前结束的一侧保留最后位置。每 200 ms 取样，滑块在相邻点之间插值。柱图使用判定时刻的原始值。新增 20 张图双方全部完成，不能据此推断实机成功率。</footer>
+</main>
+<script>
+'use strict'
+const sites=__DATA__, el=id=>document.getElementById(id), col=['#3459b4','#ba5318'], names=['原策略','候选']
+const reasons={complete:'完成',drift_displacement:'位移超界',geometry_outside_arrival:'到位超界',drift_rotation:'转角超界',trace_end:'记录结束'}
+let r,arms
+function filter(k,id){
+ const a=sites.filter(s=>({all:true,novel:s.kind==='novel',lost:s.delta<0,won:s.delta>0,both:!s.base.ok&&!s.policy.ok})[k])
+ el('sel').replaceChildren(...a.map(s=>new Option(s.site+'　'+s.label,s.site)))
+ document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k))
+ if(id)el('sel').value=id
+ choose()
+}
+const sec=t=>(t/1000).toFixed(2)+' s'
+function at(t){
+ el('time').value=t
+ el('at').textContent=sec(t)
+ el('motion').textContent=arms.map((a,i)=>{
+  const q=Math.min(t,a.end),j=Math.min(Math.floor(q/200),a.path.length-2),f=(q-j*200)/Math.min(200,a.end-j*200)
+  const [x,y]=a.path[j].map((v,k)=>v+(a.path[j+1][k]-v)*f)
+  el('m'+i).setAttribute('transform','translate('+x+' '+(-y)+')')
+  return names[i]+(t>=a.end?'已结束':'')+' ('+(x/1000).toFixed(2)+', '+(y/1000).toFixed(2)+') m'
+ }).join('　')
+}
+function choose(){
+ r=sites.find(s=>s.site===el('sel').value);arms=[r.base,r.policy]
+ el('title').textContent=r.site+'　'+r.label
+ el('challenge').textContent=r.challenge
+ el('kind').textContent=({train:'训练图',novel:'新布局',diagnostic:'诊断图',regression:'回归图'})[r.kind]
+ let [w,h]=r.size.map(v=>v*1000),svg=el('map')
+ svg.setAttribute('viewBox',[-250,-h-250,w+500,h+500].join(' '))
+ let markup='<defs><pattern id="grid" width="1000" height="1000" patternUnits="userSpaceOnUse"><path d="M0 1000V0H1000" stroke="#d1dce1" stroke-width="24" fill="none"/></pattern></defs>'
+ markup+='<rect y="'+(-h)+'" width="'+w+'" height="'+h+'" fill="url(#grid)" stroke="#628394" stroke-width="28"/>'
+ for(let [a,b,c,d] of r.boxes)markup+='<rect x="'+a*1000+'" y="'+(-d*1000)+'" width="'+(c-a)*1000+'" height="'+(d-b)*1000+'" rx="42" fill="#adbec6"/>'
+ arms.forEach((a,i)=>markup+='<polyline fill="none" stroke="'+col[i]+'" stroke-width="'+(i?48:96)+'" stroke-dasharray="'+(i?'130 65':'none')+'" points="'+a.path.map(([x,y])=>x+','+(-y)).join(' ')+'"/>')
+ ;[r.start,...r.points].forEach(([x,y],j)=>markup+='<text x="'+x*1000+'" y="'+(-y*1000-285)+'" font-size="325" font-weight="700" text-anchor="middle" fill="#133441" stroke="white" stroke-width="75" paint-order="stroke">'+(j||'S')+'</text>')
+ svg.innerHTML=markup+'<circle id="m0" r="147" fill="#3459b4" stroke="#fff" stroke-width="24"/><path id="m1" d="M0 -105L105 0L0 105L-105 0Z" fill="#ba5318" stroke="#fff" stroke-width="18"/>'
+ el('time').max=Math.max(...arms.map(a=>a.end));el('change').disabled=r.first<0
+ el('scores').innerHTML=[['结论',a=>reasons[a.why]],['已完成步骤',a=>a.steps],['签收数',a=>a.signed+' / 3'],['记录时长',a=>sec(a.end)]].map(([k,f])=>'<tr><td>'+k+'</td>'+arms.map(a=>'<td>'+f(a)+'</td>').join('')+'</tr>').join('')
+ const notes={P06:'候选在第 24 步超出航向允许范围约 0.016°。只保留较早或较晚的一组修正时，均能完成。',P36:'候选第 6 步发生修正，第 10 步位移检查触发。没有放宽判定条件。'}
+ el('detail').textContent=notes[r.site]||(r.delta>0?'本图由中断转为完成。':r.base.ok?'两条路线均完成点检并返回。':'两条路线均未完成。')+(r.first<0?' 没有指令差异。':' 首次指令差异在 '+sec(r.first)+'。')
+ el('bars').replaceChildren()
+ const steps=[...new Set(arms.flatMap(a=>a.data.map(d=>d[0])))].sort((a,b)=>a-b)
+ for(const step of steps){
+   const b=document.createElement('button'),pair=arms.map(a=>a.data.find(d=>d[0]===step))
+   b.title='第 '+step+' 步　'+pair.map((d,i)=>names[i]+' '+(d?d[2].toFixed(3)+'°':'缺测')).join('　')
+   b.setAttribute('aria-label',b.title)
+   b.innerHTML=pair.map((d,i)=>'<i style="background:'+col[i]+';height:'+(d?Math.max(.8,Math.abs(d[2])/6*100):0)+'%"></i>').join('')
+   b.onclick=()=>{el('hint').textContent=b.title;at((pair[1]||pair[0])[1])}
+   el('bars').append(b)
+ }
+ el('hint').textContent='跳转优先使用候选判定时刻，显示有符号误差。'
+ el('pair').textContent='共同判定 '+r.paired+' 步。不同步到达同一目标时，按任务步骤比较误差。'
+ at(+el('time').max)
+}
+el('time').oninput=()=>at(+el('time').value)
+el('sel').onchange=choose
+el('change').onclick=()=>at(r.first)
+el('end').onclick=()=>at(+el('time').max)
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>filter(b.dataset.k))
+filter('all','P101')
+</script></html>

@@ -1,0 +1,87 @@
+<!doctype html><html lang="zh"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>P30W · 新地图巡检复盘</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f6f4;color:#132e37;font:15px/1.6 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums;margin:0}
+main{max-width:1210px;margin:auto;padding:28px}header,nav,footer,.flex{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+header{border-bottom:1px solid #bacac7;padding-bottom:17px}h1,h2,p{margin:0}h1{font-size:clamp(23px,4vw,34px);letter-spacing:-1px}h2{font-size:21px}
+code,small,footer,#meta{color:#48636a;font-size:13px}header b{font-size:27px;margin-right:6px}header div:last-child{display:flex;gap:22px;flex-wrap:wrap}nav{margin:20px 0}
+select,button{font:inherit;color:inherit;max-width:100%;padding:8px 14px;border-radius:8px;border:1px solid #c5d2cf;background:white;cursor:pointer}
+button[aria-pressed=true]{background:#104c52;color:white;border-color:#104c52}
+#cards{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:16px}
+article,aside{min-width:0;background:white;border:1px solid #d7e0dd;border-radius:14px;padding:20px}
+#map{width:100%;height:auto;display:block;margin:14px 0 4px}
+#state{font-weight:bold;padding:4px 10px;border-radius:6px;background:#dcf5ee;color:#035d51}
+#state.bad{background:#ffebd9;color:#9b3e14}
+input{accent-color:#16776c;flex:1;min-width:95px}
+.legend{color:#375158;font-size:13px;display:flex;gap:14px;flex-wrap:wrap;margin:0 0 16px}
+.key:before{display:inline-block;content:"";vertical-align:middle;width:18px;height:3px;background:#08796d;margin-right:5px}
+#alt:before{background:#9861c7}#stop:before{background:#c2541a}dl{margin:13px 0}dl div{display:flex;justify-content:space-between;border-bottom:1px solid #e2e9e6;padding:7px 0}dt{color:#456067}dd{font-weight:600;margin:0}
+#detail{margin:9px 0 14px;font-size:14px}#frame{image-rendering:pixelated;width:144px;display:block;margin:10px 0;border-left:3px solid #c2541a}
+#extra{background:#f6f1fc;border-radius:8px;padding:12px;font-size:14px;color:#633990}
+footer{margin-top:15px;line-height:1.7}
+#digest{overflow-wrap:anywhere}
+@media(max-width:860px){#cards{grid-template-columns:1fr}main{padding:16px}article,aside{padding:15px}}
+@media(max-width:450px){main{padding:12px}button,select{padding:7px 9px;font-size:14px}select{width:100%}h2{font-size:17px}header div:last-child{gap:10px}header b{font-size:22px}}
+</style>
+<main><header><div><code>P30W-C0-HW0D3　 /　离线仿真</code><h1>新地图巡检复盘</h1></div><div><span><b id="many"></b>任务通过</span><span><b id="sites"></b>地图全过</span></div></header>
+<nav><select id="choice" aria-label="巡检地图"></select><div class="flex" id="actions"><button data-key="空场">空场</button><button data-key="单穿">前方横穿</button><button data-key="后向">后向预警</button></div></nav>
+<div id="cards"><article><div class="flex"><h2 id="title"></h2><span id="state"></span></div>
+<svg viewBox="-28 -24 956 610" id="map" role="img" aria-label="巡检物理轨迹与工位"></svg>
+<div class="legend"><span class="key">冻结路线</span><span class="key" id="alt">东廊补测</span><span class="key" id="stop">中止位置</span><span>网格 1 m　①–③ 拍照站</span></div>
+<div class="flex"><button id="play">播放 ×20</button><input type="range" min="0" id="slider" aria-label="原路线时间"><output id="stamp"></output></div><small>拖动时间轴查看原任务位置。轨迹来自 MuJoCo 积分，每 0.5 秒取一点并保留终点。</small>
+</article>
+<aside><h2>本次任务</h2><div id="meta"></div><dl id="stats"></dl><div id="detail"></div>
+<div id="scene"><img alt="首张无效前视画面" id="frame"><small id="caption"></small></div>
+<div id="extra"></div></aside></div>
+<footer><span>8 种中央障碍 × 4 种东侧布置。测试使用脚本提案和合成目标，未连接真机。补测单列。</span><code id="digest"></code></footer></main>
+<script>
+const data=@@RECORD@@, $=s=>document.getElementById(s), select=$('choice'), slider=$('slider')
+let group='空场',record,active,interval
+$('many').textContent=data.passed+'/96';$('sites').textContent=data.all_pass+'/32'
+for(let m of data.maps)select.add(new Option(m.id+'　'+m.label+(Object.values(m.events).every(r=>r.passed)?'':'　· 复核'),m.id))
+select.value='Z426'
+const pos=(x,y)=>[x*50,560-y*50], line=a=>a.map(p=>pos(p[1],p[2]).join(',')).join(' ')
+function halt(){clearInterval(interval);interval=null;$('play').textContent='播放 ×20'}
+function seek(){
+ let p=record.path[+slider.value], xy=pos(p[1],p[2])
+ $('cursor').setAttribute('transform','translate('+xy.join(' ')+')')
+ $('stamp').textContent=(p[0]/1000).toFixed(1)+' 秒'
+}
+function show(){
+ halt();let m=data.maps.find(a=>a.id===select.value),r=record=m.events[group],a=r.alternate
+ $('title').textContent=m.id+'　'+m.label
+ $('state').textContent=r.passed?'通过':'等待超时 · 复核';$('state').className=r.passed?'':'bad'
+ for(let b of document.querySelectorAll('[data-key]'))b.setAttribute('aria-pressed',b.dataset.key===group)
+ $('alt').hidden=!a;$('stop').hidden=!!r.passed;$('scene').hidden=!r.image;$('extra').hidden=!a
+ $('meta').textContent=(r.provider==='gpt'?'GPTAgent':'混合架构')+'　·　脚本提案　·　SR9'
+ let s='<defs><pattern width="50" height="50" patternUnits="userSpaceOnUse" id="grid"><path d="M0 50V0H50" stroke="#dce7e6" fill="none" stroke-width="1.5"/></pattern></defs><rect width="900" height="560" fill="#f5f9f8"/><rect width="900" height="560" fill="url(#grid)" stroke="#739595" stroke-width="3"/>'
+ for(let [i,b] of m.boxes.entries()){
+   let [x,y,z,h]=b,marked=i===5&&m.id==='Z426'
+   s+='<rect x="'+x*50+'" y="'+(560-h*50)+'" width="'+(z-x)*50+'" height="'+(h-y)*50+'" fill="'+(marked?'#ad481b':'#48616a')+'" rx="3"><title>柜体 '+(i+1)+'</title></rect>'
+   if(marked)s+='<text x="680" y="174" fill="white" font-size="20" font-weight="bold">6</text>'
+ }
+ for(let [v,color,style] of [[a,'#9861c7','stroke-dasharray="9 6"'],[r,'#08796d','']]){
+   if(v)s+='<polyline points="'+line(v.path)+'" stroke="'+color+'" fill="none" stroke-width="5" stroke-linejoin="round" '+style+'/>'
+ }
+ for(let [i,v] of [m.start,...m.points].entries()){
+  let [x,y]=pos(...v)
+  s+='<circle cx="'+x+'" cy="'+y+'" r="18" fill="#133b43"/><text x="'+x+'" y="'+(y+7)+'" text-anchor="middle" font-size="20" fill="white">'+(i||'起')+'</text>'
+ }
+ if(!r.passed){let [x,y]=pos(...r.path.at(-1).slice(1));s+='<circle cx="'+x+'" cy="'+y+'" r="17" fill="#f9c495" stroke="#c2541a" stroke-width="3"/>'}
+ s+='<g id="cursor"><circle r="10" fill="'+(r.passed?'#0eb198':'#c2541a')+'" stroke="#fff" stroke-width="3"/></g>'
+ $('map').innerHTML=s
+ slider.max=r.path.length-1;slider.value=slider.max;seek()
+ $('stats').innerHTML=[['时长',(r.duration/1000).toFixed(1)+' 秒'],['累计路程',r.metres.toFixed(2)+' m'],['站点签收',r.panels+' / 3'],['最小墙距',r.min_wall_m.toFixed(3)+' m'],['无效画面',r.unknown+' 张'],['停车后恢复',r.restarts+' 次'],...(r.quiet?[['预警至静止窗',r.quiet+' ms']]:[])].map(v=>'<div><dt>'+v[0]+'</dt><dd>'+v[1]+'</dd></div>').join('')
+ $('detail').textContent=r.passed?'已按顺序完成三站取证和返航。'+(group==='后向'?'确认静止后至恢复前均未超限。':''):'第 2 站到第 3 站间，前视图左侧触发无效判定，等待 8 秒后转人工复核。橙色标出相关柜体和终点。'
+ if(r.image){$('frame').src='data:image/png;base64,'+r.image;$('caption').textContent='前摄首次无效 · 第 '+(r.stamp/1000).toFixed(1)+' 秒'}
+ if(a)$('extra').textContent='补测走东侧通道。原柜体全部保留，'+a.panels+' 站完成，'+a.unknown+' 张无效，耗时 '+(a.duration/1000).toFixed(1)+' 秒。'
+ $('digest').textContent='轨迹 SHA-256　'+r.hash.slice(0,16)+'…'
+}
+select.onchange=show
+for(let b of document.querySelectorAll('[data-key]'))b.onclick=()=>{group=b.dataset.key;show()}
+slider.oninput=()=>{halt();seek()}
+$('play').onclick=()=>{if(interval)return halt();if(slider.value===slider.max)slider.value=0
+ $('play').textContent='暂停';interval=setInterval(()=>{slider.value=+slider.value+2;seek();if(slider.value===slider.max)halt()},50)}
+show()
+</script></html>

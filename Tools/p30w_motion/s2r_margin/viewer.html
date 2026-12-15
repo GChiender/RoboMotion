@@ -1,0 +1,82 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>巡检复验 · P30W</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:#1a3948;font:15px/1.58 system-ui,sans-serif;font-variant-numeric:tabular-nums}header{background:#103649;color:#fff;border-bottom:4px solid #21aca0}main,header div{max-width:1160px;margin:auto;padding:20px 24px}
+h1,h2,h3,p{margin:0}h1{font-size:27px}h2{font-size:21px}header small{color:#a7ded9;letter-spacing:1px;font:600 13px monospace}
+.flex,.tools{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.flex{justify-content:space-between}.cards,.split,.stats{display:grid;gap:12px}.cards,.stats{grid-template-columns:repeat(4,1fr)}.split{grid-template-columns:1fr 1.2fr}.split>*{min-width:0}
+article,.card,.stats{border-radius:12px;background:white;border:1px solid #d9e3e7;padding:16px 19px}.card strong{display:block;color:#007873;font-size:25px;margin:3px 0}button,select{max-width:100%;font:inherit;color:inherit;background:white;border:1px solid #b8c8d1;border-radius:8px;cursor:pointer;padding:7px 11px}button[aria-pressed=true],button:hover{color:#fff;background:#145570;border-color:#145570}
+label,small,.note{font-size:13px;color:#4a6575}.tools{margin:16px 0 12px}.note{margin-top:9px}
+#map{height:300px;margin:10px auto;background:#edf5f6;border-radius:9px}svg{display:block;width:100%}strong,.good{color:#00706b}.bad{color:#aa461a}.badge{padding:2px 7px;font-size:13px;border-radius:6px;background:#e5f1f0;color:#08706c}
+table{font-size:14px;width:100%;border-collapse:collapse;text-align:right}td,th{padding:10px 4px;border-bottom:1px solid #dce6e9}th{color:#557182;font-weight:500}td:first-child,th:first-child{text-align:left}tr[aria-selected=true]{background:#e5f5f2}table button{background:transparent;border:0;font-weight:600;padding:2px 5px}#status{min-height:83px;margin-top:14px;border-left:3px solid #27a499;background:#f1f6f7;padding:12px}#status b{display:block}.section{margin-top:24px}#curve{max-height:315px}.stats{margin-top:6px;border:none;background:#f4f7f9}.stats strong{display:block;font-size:21px}.stats>div:nth-child(3) strong{color:#a44421}
+@media(max-width:805px){main,header div{padding:14px}.split{grid-template-columns:1fr}.cards,.stats{grid-template-columns:1fr 1fr}article,.card{padding:12px}.card strong{font-size:22px}h1{font-size:22px}.flex{gap:4px}#map{height:225px}table,table button{font-size:12px}table button{padding:2px}button,select{font-size:14px}td,th{padding:9px 2px}#curve{min-height:174px}.stats strong{font-size:18px}.tools{gap:6px}}
+</style>
+<header><div class="flex"><section><small>P30W-C0-HW0D3　 /　 SIM LAB</small><h1>巡检里的停车与到位</h1></section><span>历史开发集　·　离线仿真</span></div></header>
+<main>
+<div class="cards" id="scores"></div>
+<div class="tools"><button onclick="filter(0)" id="all">全部 124 图</button><button onclick="filter(1)" id="diff">完成结果有变化</button><button onclick="filter(2)" id="fail">存在未完成</button><select id="site" aria-label="巡检布局" onchange="show()"></select><button onclick="move(-1)">上一张</button><button onclick="move(1)">下一张</button></div>
+<div class="split"><article><div class="flex"><h2 id="label"></h2><span class="badge" id="size"></span></div>
+<svg id="map" role="img" aria-label="所选仿真物理轨迹"></svg><p class="note">青色为已行驶轨迹，橙色为最后位置。H 标记起点，数字标记巡检点。路线按 0.5 秒取样并保留末帧。</p></article>
+<article><h2>同图四组对照</h2><p class="note">选择策略名称切换轨迹。签收点位后仍需停稳返航。</p>
+<table><thead><tr><th>策略</th><th>回执</th><th>签收</th><th>时长 s</th><th>结果</th></tr></thead><tbody id="runs"></tbody></table>
+<div id="status"></div><p class="note">原策略沿用历史轨迹。直线防滑完整重算 39 张触发图，另 85 张逐拍验证无干预。三种候选均未部署。P11 主统计保留 529.4 秒时序耗尽的中断。</p></article></div>
+<section class="section"><h2>指令已经归零，机身还滑了多远？</h2>
+<p class="note">固定虚拟定位与画面，同时降低接触摩擦。图中位移由仿真机身位置计算，与故障前一刻比较。32 次运行中有 10 条不同轨迹。</p>
+<div class="tools">
+<select id="area" aria-label="异常布局" onchange="graph()"><option>P129</option><option>P04</option><option>P19</option><option>P69</option></select>
+<select id="test" aria-label="注入条件" onchange="graph()"><option value="common">摩擦系数 0.02 · 1 秒</option><option value="common_slow">摩擦系数 0.04 · 2 秒</option></select><select id="method" aria-label="停车策略" onchange="graph()"></select>
+</div>
+<article><svg id="curve" role="img" aria-label="异常后的位移、报警与停稳时刻"></svg><div class="stats" id="facts"></div>
+<p class="note">浅橙色是低摩擦区间，虚线 80 mm 仅为诊断参照。停稳确认要求连续 500 ms 平动速度不超过 10 mm/s、角速度不超过 0.05 rad/s，且此后到记录结束均未再越界。该试验仅比较转向与停车风险，不代表实机安全距离。</p></article></section>
+</main>
+<script>
+const d=__DATA__,el=k=>document.getElementById(k),txt=(k,t)=>el(k).textContent=t,
+names={base:'原策略',both:'轮速积分',late:'按需补偿',common:'直线防滑'},keys=Object.keys(names)
+const reason={complete:'全部阶段通过，三站签收并返航',geometry_outside_arrival:'到位几何复核未通过',drift_displacement:'停车位移上界报警',drift_rotation:'停车航向漂移报警',trace_end:'已到相机时序记录终点'}
+let list,current,arm='common'
+for(let k of keys){
+ let pass=d.cases.filter(s=>s.arms[k].ok).length,better=d.cases.filter(s=>!s.arms.base.ok&&s.arms[k].ok).length,worse=d.cases.filter(s=>s.arms.base.ok&&!s.arms[k].ok).length
+ el('scores').innerHTML+='<div class="card">'+names[k]+'<strong>'+pass+' / 124</strong><small>'+(k==='base'?'SR9 历史基线':'恢复 '+better+' 张　新增失败 '+worse+' 张')+'</small></div>'
+ el('method').append(new Option(names[k],k))
+}
+function filter(i){
+ list=d.cases.filter(s=>i===0||(i===1?keys.some(k=>s.arms[k].ok!==s.arms.base.ok):keys.some(k=>!s.arms[k].ok)))
+ ;['all','diff','fail'].forEach((id,n)=>el(id).setAttribute('aria-pressed',n===i))
+ el('site').replaceChildren(...list.map(s=>new Option(s.id+'　'+s.label,s.id)))
+ show()
+}
+function move(j){const a=el('site');a.selectedIndex=(a.selectedIndex+j+list.length)%list.length;show()}
+function show(){
+ current=list[el('site').selectedIndex];let s=current
+ txt('label',s.id+'　'+s.label);txt('size',s.size.join(' × ')+' m')
+ el('runs').innerHTML=keys.map(k=>{let a=s.arms[k];return '<tr id="row-'+k+'"><td><button onclick="choose(\''+k+'\')">'+names[k]+'</button></td><td>'+a.steps+'/'+a.tasks+'</td><td>'+a.signed+'/3</td><td>'+a.time.toFixed(1)+'</td><td class="'+(a.ok?'good':'bad')+'">'+(a.ok?'完成':'复核')+'</td></tr>'}).join('')
+ choose(arm)
+}
+function choose(k){
+ arm=k
+ for(let j of keys)el('row-'+j).setAttribute('aria-selected',k===j)
+ let a=current.arms[k],s=current,line=d.tracks[a.trace],[w,h]=s.size
+ let origin=a.executed?'新仿真':k==='base'?'历史基线':'逐拍核对，无触发'
+ el('status').innerHTML='<b class="'+(a.ok?'good':'bad')+'">'+names[k]+' · '+reason[a.reason]+'</b>'+origin+(a.at!==null?'　首次补偿 '+a.at.toFixed(2)+' s':'')
+ el('map').setAttribute('viewBox',[-.6,-.6,w+1.2,h+1.2].join(' '))
+ let g='<rect width="'+w+'" height="'+h+'" fill="#fff" stroke="#acc4c6" stroke-width=".04"/>'
+ for(let [x,y,r,t] of s.boxes)g+='<rect x="'+x+'" y="'+(h-t)+'" width="'+(r-x)+'" height="'+(t-y)+'" fill="#afc5ce" rx=".07"/>'
+ g+='<polyline stroke="#00847d" stroke-width=".1" fill="none" points="'+line.map(([x,y])=>x+','+(h-y)).join(' ')+'"/>'
+ ;[s.home,...s.points].forEach(([x,y],i)=>g+='<circle cx="'+x+'" cy="'+(h-y)+'" r=".3" fill="#16394d"/><text fill="white" text-anchor="middle" x="'+x+'" y="'+(h-y+.13)+'" font-size=".38">'+(i||'H')+'</text>')
+ let [x,y]=line[line.length-1]
+ el('map').innerHTML=g+'<circle cx="'+x+'" cy="'+(h-y)+'" r=".15" stroke="white" stroke-width=".03" fill="#e46a29"/>'
+}
+function graph(){
+ let r=d.slides.find(s=>s.site===el('area').value&&s.injection===el('test').value&&s.method===el('method').value)
+ let svg=el('curve'),x=t=>53+760*t/r.trace_ms,y=m=>229-m*1.06
+ svg.setAttribute('viewBox','0 0 864 270')
+ let g='<rect x="53" y="38" height="191" width="'+(x(r.duration_ms)-53)+'" fill="#fff3df"/>'
+ for(let n of [0,40,80,120,160])g+='<path d="M53 '+y(n)+' H813" stroke="'+(n===80?'#b45127':'#cedbe0')+'" stroke-dasharray="'+(n===80?'8 4':'none')+'"/><text text-anchor="end" x="46" y="'+(y(n)+5)+'">'+n+'</text>'
+ for(let t of [0,1000,2000,3000,4000])g+='<text x="'+x(t)+'" y="253" text-anchor="middle">'+t/1000+' s</text>'
+ g+='<text x="7" y="25">mm</text>'
+ for(let [t,label,color] of [[r.veto,'复核报警','#aa4a1a'],[r.settle_ms,'停稳确认','#116c6f']])g+='<path d="M'+x(t)+' 39 V229" stroke="'+color+'" stroke-dasharray="5 4"/><text x="'+x(t)+'" y="24" fill="'+color+'">'+label+'</text>'
+ g+='<polyline stroke="#06596a" fill="none" stroke-width="3" points="'+r.series.map((m,i)=>x(20*i)+','+y(m)).join(' ')+'"/>'
+ svg.innerHTML=g+'<circle cx="'+x(r.t_peak_ms)+'" cy="'+y(r.peak_mm)+'" r="5" fill="#ce591a"/>'
+ el('facts').innerHTML=[['报警时刻',r.veto+' ms'],['报警时位移',r.at_alarm_mm.toFixed(2)+' mm'],['最大位移',r.peak_mm.toFixed(1)+' mm'],['停稳确认',(r.settle_ms/1000).toFixed(2)+' s']].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('')
+}
+filter(0);el('site').value='P129';show();graph()
+</script></html>

@@ -1,0 +1,73 @@
+<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>P30W · 巡检与双摄故障复验</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf2ef;color:#152c32;font:15px/1.6 system-ui,"Noto Sans CJK SC",sans-serif}main{max-width:1190px;padding:26px 24px 45px;margin:auto}h1,h2,p{margin:0 0 10px}h1{font-size:clamp(25px,3vw,35px);letter-spacing:-.7px}h2{font-size:18px}header{display:flex;justify-content:space-between;align-items:center;gap:20px}small,.sub{font-size:13px;color:#466266}b{font-weight:670}#mode{background:#143844;color:#e5faf7;padding:6px 14px;border-radius:18px;white-space:nowrap;font-size:13px}
+select,button{font:inherit;background:white;color:#1c3940;border:1px solid #c7d4d1;border-radius:7px;padding:7px 11px;min-width:0;cursor:pointer}select{max-width:100%}button[aria-pressed=true]{background:#126658;color:white;border-color:#126658}button:disabled{color:#7e9594;background:#f2f5f2;cursor:unset}nav{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0}section{border:1px solid #dae4e0;border-radius:14px;padding:17px;background:#fff;min-width:0}.grid{display:grid;grid-template-columns:1fr 1.14fr;gap:12px}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px;gap:12px}.stats b{display:block;font-size:23px;font-variant-numeric:tabular-nums}.bad{color:#ae402c}.good{color:#076856}svg{width:100%;display:block;height:auto}.key,.time{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.time{margin:6px 0}.key b{font-size:13px}#seek{width:100%;accent-color:#126658}.event{min-height:48px;font-size:14px;background:#f2f6f5;border-radius:7px;padding:9px 12px}#launch{margin:12px 0}table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%}td,th{padding:7px 4px;text-align:left;white-space:nowrap;border-bottom:1px solid #ebefed}th{font-size:13px;color:#456468}.table{overflow:auto}.note{margin-top:15px;color:#51696d;font-size:13px}#snap{font-variant-numeric:tabular-nums}#goto button{font-size:13px;margin:4px 6px 0 0}#hold{color:#985128;font-weight:600}.k{font-weight:600;color:#126658;font-size:13px;letter-spacing:1.1px}
+@media(max-width:850px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.stats b{font-size:19px}main{padding:16px 10px}section{padding:12px}header{flex-wrap:wrap;gap:2px}nav select{width:100%}nav button{font-size:14px}#mode{white-space:normal}.stats,.grid{gap:8px}}
+</style><main>
+<header><div><div class="k">P30W-C0-HW0D3　/　MUJOCO</div><h1>巡检途中，画面停了吗？</h1></div><span id="mode">离线仿真 · 双路收齐假设 20 ms</span></header>
+<p class="sub">32 个布局 · 140 次路线复验 · 24 次起步对照 · 40 次长重复复验。时间轴采用实录 D 场采样节奏，画面由仿真生成。历史真实时延条件仍未通过。</p>
+<nav><select id="site" aria-label="巡检场地"></select><div id="buttons" style="display:contents"></div></nav>
+<div class="stats"><section><small>任务结果</small><b id="verdict"></b></section><section><small>首次重复投递至告警</small><b id="lag"></b></section><section><small>撤权至速度指令归零</small><b id="zero"></b></section><section><small>撤权至机身活动结束</small><b id="quiet"></b></section></div>
+<div class="grid"><section><div class="key"><h2>路线与停点</h2><b id="provider"></b></div><svg id="room" viewBox="0 0 540 356" role="img" aria-label="俯视布局和巡检路径"></svg><div class="key"><span>绿色实线为本次轨迹</span><span class="sub">虚线为原路线 · 橙点为当前时刻</span></div>
+<div id="detail" class="event"></div><p class="sub" id="hold"></p></section>
+<section><h2>机身与相机 · 20 ms 采样</h2>
+<div class="key"><b style="color:#106858">角速度指令</b><b style="color:#6548ad">陀螺 Z 轴</b><b>单位 rad/s</b></div>
+<svg id="wave" viewBox="0 0 555 261" role="img" aria-label="角速度和摄像头重复判定"></svg>
+<input id="seek" aria-label="查看时刻" type="range" min="0" max="180" value="0"><div class="time"><b id="stamp"></b><small id="snap"></small></div><div class="event" id="event"></div>
+<div id="goto"></div></section></div>
+<section style="margin-top:12px"><h2>追加复验 · 放行后同侧连续六帧重复</h2><p id="miss" class="bad"></p><div id="extra"></div><small>与上图分开运行。注入移至 11 秒时，模拟机身已经停住。这里检验能否阻止后续任务。</small></section><section id="launch"><h2>第一次放行 · 六图追加对照</h2><p class="sub">冻结从 0.5 秒开始。持续组到 4.5 秒才恢复，短时组在 2.5 秒恢复。比较第 3 秒起 7.6 秒内的最大偏移与非零指令数。</p>
+<div class="table"><table><thead><tr><th>条件</th><th>第一条运动指令</th><th>锁止</th><th>非零周期</th><th>最大偏移</th><th>最大偏角</th></tr></thead><tbody id="comparison"></tbody></table></div></section>
+<div class="note">灰条表示该侧连续三对的像素完全相同，原方案在出现可测运动后才会触发途中撤权。只看时间戳无法排除图像卡住。静止画面可能正常重复，重新编码也会改变像素。开场检查只在首次放行前运行。各工单单独初始化，站点和返航需另行签收。实测时延与独立现场验证均待通过。</div>
+</main><script type="application/json" id="archive">__DATA__</script><script>
+const $=id=>document.getElementById(id),db=JSON.parse($('archive').textContent),names={clean:'无注入',front:'前摄冻结',rear:'后摄冻结',both:'双摄冻结',still:'起步前短时冻结',shadow:'双摄冻结 · 只记录'}
+let arm='both',item,trial,data,fields
+const ms=v=>v===''?'—':v+' ms',sec=v=>v===''?'—':(+v/1000).toFixed(3)+' s'
+for(const [s,r] of Object.entries(db))$('site').add(new Option(s+'　'+r.room.label,s))
+$('site').value='V702'
+for(const [k,label] of Object.entries(names)){
+ const b=document.createElement('button');b.dataset.id=k;b.textContent=label;b.onclick=()=>{arm=k;show()};$('buttons').append(b)}
+function show(){
+ const s=$('site').value;item=db[s]
+ if(!item.runs[arm])arm='both'
+ trial=item.runs[arm];fields=trial.fields;data=trial.timeline
+ for(const b of document.querySelectorAll('[data-id]')){b.disabled=!item.runs[b.dataset.id];b.setAttribute('aria-pressed',b.dataset.id===arm)}
+ $('provider').textContent=(fields.mode==='gpt'?'GPTAgent':'混合架构')+' · 脚本提案'
+ const latched=!!fields.fault_ms
+ $('verdict').textContent=latched?'已撤权':arm==='shadow'?'仅观察 · 返航':'已返航'
+ $('verdict').className=latched?'bad':'good'
+ $('lag').textContent=ms(fields.latency_ms);$('zero').textContent=ms(fields.zero_ms);$('quiet').textContent=ms(fields.quiet_ms)
+ const room=item.room,scale=Math.min(510/room.size[0],320/room.size[1]),x=v=>15+v*scale,y=v=>337-v*scale
+ const path=(p,color,w,dash)=>'<polyline fill="none" stroke="'+color+'" stroke-width="'+w+'" stroke-dasharray="'+dash+'" points="'+p.map(a=>x(a[0]/1e3)+','+y(a[1]/1e3)).join(' ')+'"/>'
+ $('room').innerHTML='<rect x="15" y="'+y(room.size[1])+'" width="'+room.size[0]*scale+'" height="'+room.size[1]*scale+'" stroke="#83a5a4" fill="#f5f9f8"/>'+room.boxes.map(([a,b,c,d])=>'<rect x="'+x(a)+'" y="'+y(d)+'" width="'+(c-a)*scale+'" height="'+(d-b)*scale+'" rx="2" fill="#94afa9"/>').join('')+path(item.runs.clean.path,'#70968e',2,'5 4')+path(trial.path,'#086756',3,'none')+room.points.map(([a,b],i)=>'<circle cx="'+x(a)+'" cy="'+y(b)+'" r="10" fill="#193f48"/><text x="'+x(a)+'" y="'+(y(b)+5)+'" fill="white" font-size="14" text-anchor="middle">'+(i+1)+'</text>').join('')+'<circle id="location" r="7" fill="#d95228" stroke="white" stroke-width="2"/>'
+ $('detail').textContent=latched?'撤权后最大偏移 '+(+fields.travel_mm).toFixed(2)+' mm，最大偏角 '+(+fields.yaw_deg).toFixed(2)+'°。画面内容变化后仍保持复核。':'完成 '+fields.visits+' 站，回合 '+sec(fields.end_ms)+'。'+(arm==='shadow'?'检测结果未进入停车决策。':'')
+ $('hold').textContent=['V701','V707','V719','V721'].includes(s)?'旧版横穿复核未解除，仍不可排单。':'仅限当前时钟假设下的离线复验。'
+ const max=Math.max(100,...data.flatMap(a=>[Math.abs(a[2]),Math.abs(a[3])])),X=i=>64+i*2.62
+ const line=(j,color)=>'<polyline fill="none" stroke="'+color+'" stroke-width="2.4" points="'+data.map((row,i)=>X(i)+','+(85-row[j]*68/max)).join(' ')+'"/>'
+ const txt=(x,y,t)=>'<text fill="#445d64" font-size="14" x="'+x+'" y="'+y+'">'+t+'</text>'
+ let svg=[17,85,153].map((y,i)=>txt(2,y+5,((1-i)*max/1000).toFixed(2))+'<path d="M64 '+y+'H536" stroke="#c6d8d5"/>').join('')+line(2,'#106858')+line(3,'#6548ad')
+ for(const [j,name] of ['前摄','后摄','锁止'].entries()){
+ let Y=166+22*j;svg+=txt(8,Y+13,name)+'<rect x="64" y="'+Y+'" width="474" height="16" fill="#e5efec"/>'
+ data.forEach((row,i)=>{if(j===2?row[6]:row[5]&(1<<j))svg+='<rect x="'+X(i)+'" y="'+Y+'" width="2.72" height="16" fill="'+(j===2?'#ba482c':'#647789')+'"/>'})}
+ $('wave').innerHTML=svg+txt(64,248,sec(String(trial.begin)))+txt(477,248,sec(String(trial.begin+3600)))+'<line id="cursor" y1="4" y2="229" stroke="#c43709" stroke-width="2"/>'
+ function draw(){
+ const i=+$('seek').value,r=data[i]
+ $('cursor').setAttribute('x1',X(i));$('cursor').setAttribute('x2',X(i))
+ $('location').setAttribute('cx',x(r[0]/1000));$('location').setAttribute('cy',y(r[1]/1000))
+ $('stamp').textContent=sec(String(trial.begin+i*20));$('snap').textContent='指令 '+(r[2]/1e3).toFixed(3)+'　陀螺 '+(r[3]/1e3).toFixed(3)
+ $('event').textContent=['无三对重复','前摄重复','后摄重复','双摄重复'][r[5]]+'　·　'+(r[6]?'已锁止':'未锁止')+'　·　周期末平移 '+r[4]+' mm/s'}
+ $('seek').oninput=draw;$('goto').replaceChildren()
+ for(const [key,name] of [['first_rx','首个重复'],['first_flag','运动告警'],['fault_ms','撤权'],['clear_ms','内容变化']]){
+ if(!fields[key])continue
+ const b=document.createElement('button');b.textContent=name+' '+sec(fields[key]);b.onclick=()=>{$('seek').value=(fields[key]-trial.begin)/20;draw()};$('goto').append(b)}
+ $('seek').value=fields.first_flag?(fields.first_flag-trial.begin)/20:60;draw()
+ const l=item.extra.late,r=item.extra.retry
+ $('miss').textContent=r?'原后摄试验漏检。加入长重复规则后，在 '+sec(r.fault_ms)+' 锁止，距首个重复对送达 '+ms(r.latency_ms)+'。':''
+ if(arm==='rear'&&r){$('verdict').textContent='漏检 · 已返航';$('verdict').className='bad'}
+ $('extra').textContent='后摄持续冻结，'+sec(l.first_rx)+' 首次送达重复画面，'+sec(l.fault_ms)+' 锁止。正常原路线前、后摄最长重复分别为 '+item.streak.join('、')+' 帧。'+(item.extra.normal?'另一次完整无注入复跑与原轨迹一致。':'')
+ $('comparison').replaceChildren();$('launch').hidden=!item.startup.before
+ if(item.startup.before)for(const [key,title] of [['before','持续 · 原逻辑'],['ongoing','持续 · 起步复核'],['clear','短时 · 起步复核'],['normal','正常 · 起步复核']]){
+ let z=item.startup[key],tr=$('comparison').insertRow()
+ for(const n of [title,sec(z.first_command),sec(z.fault_ms),z.issued_ticks,(+z.distance_mm).toFixed(2)+' mm',(+z.spin_deg).toFixed(2)+'°'])tr.insertCell().textContent=n}
+}
+$('site').onchange=show;show()
+</script></html>

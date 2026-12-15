@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>P30W · 转向初态对照</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f5;color:#182f39;font:14px/1.55 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}main,header>div{width:min(1150px,94%);margin:auto}header{background:#12343e;color:#f8ffff;padding:23px 0 26px}h1,h2,h3,p{margin:0}h1{font-size:29px;font-weight:650;letter-spacing:.02em}header small{font:600 12px monospace;color:#93e7ce;letter-spacing:1px}header p{color:#c8dedf;font-size:13px}h2{font-size:17px}h3{font-size:15px}b{font-weight:640}main{padding:15px 0 42px}.line,.head{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}.head{align-items:flex-end}.head label{color:#cee4e4;font-size:12px;display:grid;gap:4px}button,select{font:inherit;cursor:pointer;color:inherit;border-radius:6px;border:1px solid #ccd7d8;background:white;padding:7px 12px}select{color:#14333d;max-width:100%;min-width:135px}button{background:#fff;font-size:13px}button[aria-pressed=true]{background:#133b44;color:white;border-color:#133b44}button:hover{border-color:#26998f}button:focus-visible,select:focus-visible{outline:3px solid #6284ed;outline-offset:2px}
+#context,.muted,label,small{font-size:12px;color:#556c76}.tabs{display:flex;gap:4px;flex-wrap:wrap}#context{margin:7px 0 13px}.box,details{padding:16px 19px;background:white;border:1px solid #dbe3e4;border-radius:10px}.stats,.work,#axes,.kv,.stops{display:grid;gap:12px;grid-template-columns:repeat(4,1fr)}.stats article{background:white;padding:12px 16px;border:1px solid #dbe3e4;border-radius:9px}.stats strong{font-size:24px;display:block;line-height:1.45}.gain{color:#02715f}.loss{color:#a94a22}.work{grid-template-columns:1.32fr 1fr;margin:12px 0}.tag{padding:3px 8px;border-radius:4px;background:#fff0df;color:#99401f;font-size:12px}.ok{color:#016357;background:#d9f1e9}.matrix{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}.tile{position:relative;text-align:left;padding:7px 9px;border-color:transparent;border-radius:5px;min-width:0}.tile small{font-size:11px;color:inherit}.tile strong{display:block;font-size:16px}.tile[aria-pressed=true]{outline:2px solid #122f3a;outline-offset:1px}.bar{height:9px;display:block;background:#e5eced;position:relative;margin:4px 0;border-radius:3px}.bar i{display:block;height:100%;background:#0c8678;border-radius:3px}.bar .base{background:#879ba5}.bars{display:grid;grid-template-columns:65px minmax(40px,1fr) 61px;align-items:center;margin-top:11px;gap:8px}.bars small{display:block;text-align:right}#detail{margin-top:6px}.kv{grid-template-columns:repeat(3,1fr);gap:4px;margin:15px 0;border-block:1px solid #e3ebeb;padding:12px 0}.kv b{display:block;font-size:16px}.foot{margin-top:10px}.stops{margin-top:12px;grid-template-columns:repeat(auto-fit,minmax(min(390px,100%),1fr))}.stops article{padding:13px 16px;background:#f4f7f8;border-radius:6px}.stops .kv{margin:6px 0}.stops .num{font-size:17px}.alert{padding:11px 0;color:#91491e}.guide{color:#597078;font-size:12px;margin-top:10px}details{margin-top:12px;overflow-wrap:anywhere}summary{cursor:pointer;font-weight:600}details p{margin-top:8px}code{font-size:12px;word-break:break-all}#axes{gap:5px}.titlebar{margin-bottom:12px}.muted b{color:#254853}.tile.warn{background:#fce9d5;color:#90421d}.tile.fail{background:#f7d2c1;color:#8b301a}.tile[aria-pressed=true]{background:#123640;color:#fff}.gyro{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:6px}.tip{font-size:12px;margin-top:10px}.disabled{color:#8a471b}
+@media(max-width:850px){.work{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.stats,.work{gap:8px}.head>.line{width:100%;justify-content:flex-start}.box{padding:15px}.head label{max-width:100%}}
+@media(max-width:540px){header{padding:17px 0}h1{font-size:24px}.head>.line{display:grid;grid-template-columns:1fr 1.22fr;gap:6px}.head label{min-width:0}select{width:100%;min-width:0;font-size:13px;padding:8px 3px}.tabs{display:grid;grid-template-columns:repeat(5,1fr);width:100%}.tabs button{padding:7px 0;font-size:12px}.line{gap:6px}.stats article{padding:10px}.stats strong{font-size:21px}.tile{padding:7px 4px;text-align:center}.tile strong{font-size:14px}.tile small{font-size:11px}#phase{width:auto}.stops article{padding:12px}.stops .num{font-size:15px}.kv b{font-size:14px}.box{padding:12px}h2{font-size:16px}#context{line-height:1.6}}
+
+#comparison{display:grid;gap:4px;margin-top:10px}.compare{display:grid;grid-template-columns:2fr repeat(4,1fr);gap:4px;align-items:center;width:100%;text-align:right;padding:9px 12px;font-weight:500}.compare span:first-child{text-align:left}.compare p{background:#dfebeb;display:block;height:4px;margin-top:4px}.compare i{display:block;height:100%;background:#0a7c6e}.compare[aria-pressed=true] i{background:#5ecbb1}.compare[aria-pressed=true] p{background:#47707c}.compare[aria-pressed=true] small{color:#fff}.compare b{display:block}
+@media(max-width:540px){.compare{font-size:11px;grid-template-columns:1.6fr repeat(4,1fr);gap:6px;padding:8px 4px}.compare small{font-size:11px}}
+</style></head><body>
+<header><div class="head"><div><small>P30W-C0-HW0D3　/　MUJOCO</small><h1>转向初态对照</h1><p>同段指令自由运行 · C、D 历史实测 · 仅离线复核</p></div>
+<div class="line"><label>实录动作<select id="series"></select></label><label>对照方案<select id="branch"></select></label></div></div></header>
+<main>
+<div class="line"><div class="tabs" id="windows"></div><span id="period" class="muted"></span></div>
+<div id="context"></div>
+<div id="stats" class="stats"></div>
+<div class="work">
+<section class="box"><div class="line"><h2>16 轴与陀螺误差</h2><span id="status"></span></div>
+<p class="muted">点选查看分段对照。数值为 RMSE，✓ 表示在筛查值以内。</p>
+<div class="matrix" id="axes"></div><div class="gyro" id="gyro"></div>
+<p class="guide">腿位 ≤ 0.020 rad　轮速 ≤ 0.150 rad/s　陀螺 ≤ 0.050 rad/s<br>浅橙为超出筛查值，深橙为超过两倍。深色块为当前选择。</p>
+</section>
+<section class="box"><div class="line"><h2 id="selected"></h2><button id="worst">定位最差轴</button></div><div id="detail" aria-live="polite"></div></section>
+</div>
+<section class="box"><div class="line"><h2>切回站立前后的转角</h2><select id="phase" aria-label="停车时间窗"></select></div>
+<p class="muted">以四轮 MIT 从行走切至站立为零点，左正右负。偏差为仿真减实测。</p>
+<div id="stops" class="stops"></div><p class="guide">2.5 秒窗口中，D1、D2 左转后均再次换向，只有另外 6 个事件可比较。缺窗不计入均值。</p>
+</section>
+<details id="compareBox"><summary>并排比较 11 个方案</summary><p class="muted" id="compareHint"></p><div id="comparison"></div><p class="muted">各列分别按这一列的最大值缩放。点击方案名称，切换上方所有指标。最后一列按同段可比较事件计算转角绝对误差均值。</p></details>
+<details id="evidence"><summary>轨迹来源与读数说明</summary><div id="source"></div>
+<p>时间窗按开场后实际样本范围显示，每 20 ms 一帧，首帧用于初始化。倾角筛查要求 RMSE ≤ 1° 且峰值 ≤ 3°。逐轴偏差为仿真减实测的均值，峰值取绝对值。MIT 一项比较腿位或轮速目标，不用于筛查。</p>
+<p>C 场的四次低速实验保留原中止标记。D 场两段各含连续的左、右长转。六段都复用已分析的历史资料，没有独立实机验证。11 个分支是同一动作的对照，不能算作独立试次。</p>
+</details>
+</main>
+<script>
+'use strict';
+const data=@@DATA@@;
+const $=id=>document.getElementById(id),keys=Object.keys;
+const series={D1:'第一组长转',D2:'第二组长转',CL2:'左转 2',CL3:'左转 3',CR1:'右转 1',CR2:'右转 2'},
+ methods={sr9:'SR9 基线',history:'行走后恢复轮角',wheel:'全程恢复轮角',pose:'轮角与姿态',memory:'轮角与前动作',full:'联合恢复',rolling:'联合恢复与滚动',sr9_10:'SR9 · 10 ms',wheel_10:'轮角 · 10 ms',full_10:'联合 · 10 ms',rolling_10:'滚动 · 10 ms'},
+ phases={settle:'回零后 0–2.5 秒',first:'回零后 0–0.3 秒',exit:'回零后 0–0.5 秒',hold:'回零后 0.5–2.5 秒',tail:'回零后 0.5–5.5 秒',all:'回零后 0–5.5 秒',in:'回零前 1 秒'},
+ spans={opening:'开场',early:'早段',middle:'中段',late:'后段',total:'全段'},
+ names=['左前髋','右前髋','左后髋','右后髋','左前大腿','右前大腿','左后大腿','右后大腿','左前小腿','右前小腿','左后小腿','右后小腿','左前轮','右前轮','左后轮','右后轮','陀螺 X','陀螺 Y','陀螺 Z'];
+let win='opening',idx=1;
+function options(id,map,key){$(id).innerHTML=keys(map).map(k=>'<option value="'+k+'">'+(id=='series'?k+' · ':'')+map[k]+'</option>').join('');$(id).value=key;$(id).onchange=paint}
+function fmt(x,n=4){return x===null?'—':x.toFixed(n)}
+function signed(x,n=4){return (x>0?'+':'')+fmt(x,n)}
+function diff(x,y,n=4){let v=+(x-y).toFixed(n);return '<span class="'+(v<0?'gain':v>0?'loss':'')+'">'+(v==0?'持平':(v<0?'减 ':'增 ')+fmt(Math.abs(v),n))+'</span>'}
+function kv(k,v){return '<div><small>'+k+'</small><b>'+v+'</b></div>'}
+function unit(i){return i<12?'rad':'rad/s'}
+function cap(i){return i<12?.02:i<16?.15:.05}
+function paint(){
+ const s=$('series').value,b=$('branch').value,phase=$('phase').value;
+ const row=data[s][b],hist=data[s].sr9,w=row.win[win],base=hist.win[win],route=row.route,a=keys(w.axes);
+ $('windows').innerHTML=keys(spans).map(k=>'<button data-win="'+k+'" aria-pressed="'+(win==k)+'">'+spans[k]+'</button>').join('');
+ $('period').textContent=w.begin_ms+'–'+w.end_ms+' ms　·　'+w.samples+' 帧　·　基线 SR9';
+ $('context').textContent=(s[0]=='D'?'同场双向长转':'低速实验 · 原记录中止')+'　/　'+methods[b]+'　·　'+(b.endsWith('_10')?'每 10 ms 刷新站立轮端前馈':'沿用原策略节拍')+'　·　下方增减均对照同窗 SR9';
+ $('stats').innerHTML=[['leg','腿位','rad'],['wheel','轮速','rad/s'],['gyro','陀螺','rad/s'],['tilt','倾角','°']].map(([k,l,u])=>'<article><small>'+l+' RMSE　'+u+'</small><strong>'+fmt(w[k])+'</strong><small>SR9 '+fmt(base[k])+'　'+diff(w[k],base[k])+'</small></article>').join('');
+ let count=a.filter(k=>w.axes[k].passed).length;
+ $('status').innerHTML='<span class="tag '+(w.passed?'ok':'')+'">'+count+' / 19 轴达标 · '+(w.passed?'通过初筛':'需复核')+'</span>';
+ let tiles=a.map((k,i)=>{let r=w.axes[k];return '<button class="tile '+(r.passed?'ok':r.rmse>2*cap(i)?'fail':'warn')+'" data-idx="'+i+'" aria-pressed="'+(i==idx)+'"><small>'+names[i]+(r.passed?' ✓':'')+'</small><strong>'+fmt(r.rmse)+'</strong></button>'});
+ $('axes').innerHTML=tiles.slice(0,16).join('');$('gyro').innerHTML=tiles.slice(16).join('');
+ const id=a[idx],cur=w.axes[id],ref=base.axes[id],u=unit(idx);
+ $('selected').textContent=names[idx]+' · '+u;
+ let max=Math.max(...keys(spans).flatMap(k=>[row.win[k].axes[id].rmse,hist.win[k].axes[id].rmse]),1e-10);
+ let bars=keys(spans).map(k=>{
+ const f=row.win[k].axes[id].rmse,g=hist.win[k].axes[id].rmse;
+ return '<div class="bars"><button data-win="'+k+'" aria-pressed="'+(win==k)+'">'+spans[k]+'</button><div><span class="bar"><i style="width:'+f/max*100+'%"></i></span><span class="bar"><i class="base" style="width:'+g/max*100+'%"></i></span></div><div><small>'+fmt(f)+'</small><small>'+fmt(g)+'</small></div></div>'
+ }).join('');
+ $('detail').innerHTML='<p class="muted">'+id+'　·　筛查值 '+fmt(cap(idx),3)+'　·　'+diff(cur.rmse,ref.rmse)+'</p><div class="kv">'+kv('平均偏差',signed(cur.bias))+kv('绝对峰值',fmt(cur.peak))+kv('MIT 目标差',fmt(cur.mit_rmse))+'</div><div class="line"><b>分段 RMSE</b><small><span class="gain">上条　所选方案</span>　下条　SR9</small></div>'+bars+'<p class="guide">同轴共用比例。全段包括前四段。最差轴按误差与筛查值之比确定。</p>';
+ $('worst').onclick=()=>{let score=a.map((k,i)=>w.axes[k].rmse/cap(i));idx=score.indexOf(Math.max(...score));paint()};
+ $('stops').innerHTML=keys(row.events).map(k=>{
+ const f=row.events[k][phase],g=hist.events[k][phase],label=k+' · '+((s[0]=='D'?k.endsWith('L'):k[1]=='L')?'左转':'右转');
+ let out='<article><div class="line"><b>'+label+'</b><small>'+phases[phase]+'</small></div>';
+ if(f.status!='ok')return out+'<p class="alert">缺窗 · '+(f.status=='command'?'收到下一段非零指令':'超出轨迹范围')+'</p><small>没有可比的完整窗口，保留缺测。</small></article>';
+ return out+'<div class="kv">'+kv('实测',signed(f.real_deg,3)+'°')+kv('仿真',signed(f.sim_deg,3)+'°')+kv('偏差',signed(f.yaw_error,3)+'°')+'</div><small>SR9 偏差 '+signed(g.yaw_error,3)+'°　·　绝对误差（°）'+diff(f.abs_yaw,g.abs_yaw,3)+'　·　<span style="white-space:nowrap">'+f.n+' 帧</span></small></article>'
+ }).join('');
+ const eventCount=Object.values(row.events).filter(e=>e.settle.status=='ok').length;
+ $('compareHint').textContent=s+' · 腿位用 rad，轮速用 rad/s。2.5 秒停车窗口有 '+eventCount+' / '+keys(row.events).length+' 个事件可比较。';
+ const values=keys(methods).map(k=>{
+   const c=data[s][k],ev=Object.values(c.events).filter(e=>e.settle.status=='ok');
+   return [c.win.opening.leg,c.win.total.leg,c.win.total.wheel,ev.reduce((sum,e)=>sum+e.settle.abs_yaw,0)/ev.length]
+ });
+ const limits=values[0].map((_,i)=>Math.max(...values.map(z=>z[i]),1e-8));
+ $('comparison').innerHTML='<div class="compare"><span>方案</span><span>开场腿位</span><span>全段腿位</span><span>全段轮速</span><span>停车 °</span></div>'+keys(methods).map((k,i)=>'<button class="compare" data-plan="'+k+'" aria-pressed="'+(k==b)+'"><span><b>'+methods[k]+'</b><small>'+k+'</small></span>'+values[i].map((val,j)=>'<span>'+fmt(val,j===3?3:4)+'<p><i style="width:'+val/limits[j]*100+'%"></i></p></span>').join('')+'</button>').join('');
+ $('source').innerHTML='<p>全部恢复轮角的分支中，姿态包含实测腿位、16 轴速度、倾角和机身角速度，前动作指开场前策略记忆。联合恢复包含上述两项。滚动方案还按轮地接触速度初始化水平速度。标有 10 ms 的分支更新站立轮端前馈，策略节拍不变。</p><p>'+s+' / '+b+'　·　板时起点 '+route.tick_ns+' ns</p><p>开场前最后一包距离起点　关节 '+fmt(route.joint_age_ms,3)+' ms　IMU '+fmt(route.imu_age_ms,3)+' ms　MIT '+fmt(route.mit_age_ms,3)+' ms</p><p>仿真初始平面速度 ('+signed(route.vx)+', '+signed(route.vy)+') m/s　·　倾角峰值 '+fmt(w.peak,3)+'°　·　相对航向 RMSE '+fmt(w.yaw,3)+'°　·　MIT 配对 '+w.paired+'，排除 '+w.excluded+'</p><p><code>'+route.source+'<br>SHA-256　'+route.digest+'</code></p>';
+}
+document.addEventListener('click',e=>{let btn=e.target.closest('button');if(!btn)return; if(btn.dataset.plan){$('branch').value=btn.dataset.plan;paint();window.scrollTo(0,0)}else if(btn.dataset.win){win=btn.dataset.win;paint()}else if(btn.dataset.idx!==undefined){idx=+btn.dataset.idx;paint()}});
+options('series',series,'D1');options('branch',methods,'rolling');options('phase',phases,'settle');paint();
+</script></body></html>

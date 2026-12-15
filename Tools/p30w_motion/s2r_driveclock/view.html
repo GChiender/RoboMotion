@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>轮驱时序 · P30W-C0-HW0D3</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#142c3c;--muted:#536878;--line:#d4dfe3;--teal:#006e66;--blue:#3056ac;--rust:#ad4d20}
+body{background:#f1f5f5;color:var(--ink);margin:0;font:15px/1.6 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{max-width:1280px;margin:auto;padding:24px 32px}
+header{background:#112f3e;color:white}
+.head,.row,.controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.head,.row{justify-content:space-between}
+header small{color:#b5d7d5;letter-spacing:.08em}
+h1,h2,h3,p{margin:0}
+h1{font-size:30px;line-height:1.3;margin-top:6px}
+h2{font-size:19px}
+h3{font-size:17px}
+#summary{display:flex;gap:32px;flex-wrap:wrap}
+#summary b{display:block;font-size:24px;font-weight:600;line-height:1.35}
+#summary em{font-style:normal;color:#a8eee0}
+.caveat{background:#e0eeec;padding:12px 16px;border-left:3px solid var(--teal);margin-bottom:20px}
+.controls{gap:8px}
+select,button{max-width:100%;background:white;color:inherit;font:inherit;border:1px solid #b7c7ce;border-radius:5px;padding:6px 10px;cursor:pointer}
+button{background:transparent;color:var(--teal);font-weight:600}
+button:hover{background:#e4efee}
+:focus-visible{outline:3px solid #4885bd;outline-offset:2px}
+label{display:flex;gap:6px;align-items:center;min-width:0}
+#plots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:14px 0}
+article,.detail{background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px}
+article{display:flex;flex-direction:column}
+small,.hint,.note{color:var(--muted);font-size:13px}
+.hint{margin:3px 0 9px}
+.series{display:grid;grid-template-columns:76px auto 58px;gap:8px;align-items:center;min-height:49px;color:var(--tone);font-size:13px}
+.series b{text-align:right;font-size:15px}
+.track{position:relative;background:linear-gradient(90deg,#e6edef 1px,transparent 1px) 0 0/25% 100%;border-right:1px solid #e6edef}
+.track:before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid var(--line)}
+.track i{position:absolute;border-radius:50%;width:var(--size);height:var(--size);background:var(--tone);transform:translate(-50%,-50%);opacity:.85}
+.scale{display:flex;justify-content:space-between;margin:0 67px 12px 84px;font-size:12px;color:var(--muted)}
+.note{border-top:1px solid var(--line);margin-top:auto;padding-top:10px}
+.detail{margin:20px 0}
+.scroll{max-height:460px;overflow:auto;margin:12px 0}
+table{border-spacing:0;width:100%;text-align:right;white-space:nowrap;font-size:14px}
+th,td{padding:8px 12px;border-bottom:1px solid #e4ebee}
+th{position:sticky;top:0;background:#eaf1f2;z-index:2;font-weight:600;font-size:13px}
+td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:#f5f8f8;z-index:1}
+th:first-child{background:#eaf1f2;z-index:3}
+tr:hover td{background:#e8f5f3}
+details{padding:4px 0 14px}
+summary{cursor:pointer;font-weight:600}
+details p{margin-top:8px}
+footer{border-top:1px solid var(--line);padding-top:12px}
+@media(max-width:1040px){#plots{grid-template-columns:1fr}.head,#summary{gap:16px}header>div,main{padding:18px}.series{min-height:40px}}
+@media(max-width:600px){body{font-size:14px}header>div,main{padding:14px}h1{font-size:25px}#summary b{font-size:19px}#summary{column-gap:18px;row-gap:8px}header small{font-size:12px;letter-spacing:0}article,.detail{padding:12px}.controls{align-items:stretch}.controls label:first-child{width:100%}#clip{flex:1;min-width:0}th,td{padding:7px 9px}.series{grid-template-columns:68px auto 52px}.scale{margin-left:76px;margin-right:61px}}
+</style>
+</head>
+<body>
+<header><div class="head">
+  <div><small>P30W-C0-HW0D3　/　C 场历史实录</small><h1>轮驱时序</h1></div>
+  <div id="summary">
+    <div><small>全场同向响应 MAE · 立即 → 多等 5.5 ms</small><b id="mae"></b></div>
+    <div><small>三方均命中 / 逐轮阶跃</small><b id="paired"></b></div>
+    <div><small>前置负对照命中</small><b id="nulls"></b></div>
+  </div>
+</div></header>
+<main>
+<noscript>请启用本地 JavaScript 查看数据。</noscript>
+<p class="caveat">轮速可能在 MIT 目标速度首次非零前就已变化。前两图从 SE2 动作开始计时，第三图从每次 MIT 阶跃计时。三项都无法单独确定物理电机时延。</p>
+<div class="row">
+  <h2 id="selection" aria-live="polite"></h2>
+  <div class="controls">
+    <label>实录片段<select id="clip"><option value="">全部片段</option></select></label>
+    <label>轮位<select id="axis"><option value="">全部轮位</option></select></label>
+    <label>分布<select id="measure"><option value="time">时间</option><option value="error">误差</option></select></label>
+    <button id="reset">重置</button>
+  </div>
+</div>
+<div id="plots"></div>
+<p class="hint">每点为一条轮轴记录，左侧标出有效点数，右侧为该行中位数，单位 ms。前两图的平均绝对误差只统计成对记录。第三图时间模式显示各轮命中窗口的时延中位数，误差模式显示逐轮 MAE。顶部统计始终覆盖全场。</p>
+<section class="detail">
+  <div class="row"><h2>逐轮明细</h2><label>明细项目<select id="mode">
+    <option value="response">同向驱动响应</option><option value="motion">轮速首次越阈</option><option value="target">MIT 目标首次非零</option>
+  </select></label></div>
+  <div class="scroll" tabindex="0" role="region" aria-label="逐轮数据表"><table><thead></thead><tbody></tbody></table></div>
+  <p id="caption" class="hint"></p>
+</section>
+<details open>
+<summary>计时与误差如何计算</summary>
+<p><b>整段自由仿真。</b>SE2 平面运动指令首次非零为 0 ms。轮速绝对值连续 3 包超过 0.05 rad/s，取首包时刻。轮 MIT 目标速度取首次非零时刻。两者都包含上层动作过程。保持和行走分别对应 Kd = 5 和 Kd = 3。越阈区间跨过切换点时，阶段标为不确定。轮速均方根误差（RMSE）统计到回零后 200 ms。</p>
+<p><b>同段 MIT 短窗仿真。</b>进入 Kd = 3 后，选取目标速度变化量绝对值 ≥ 0.5 rad/s 的阶跃。轮速相对更新前的外推值沿阶跃方向偏离超过 0.05 rad/s，且在 16 ms 内连续 2 包满足条件，取首包时刻。对照立即下发与额外等待 5.5 ms 两种仿真设置。</p>
+<p><b>统计范围。</b>平均绝对误差（MAE）只比较实机与两种仿真共同命中的窗口，不能从三个中位数相减得到。前置负对照把起点前移 10 ms，在阶跃前的 10 ms 内检查有无类似响应。这里是同一场的开发复核，尚无独立场次验收。</p>
+</details>
+<footer class="hint">来源　验证/轴表.csv　·　验证/汇总.json　　仅离线查看。缺测显示为 —，不按零填充。</footer>
+</main>
+<script type="application/json" id="data">@@DATA@@</script>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const [rows,total]=JSON.parse($('data').textContent)
+const wheels={FL:'左前',FR:'右前',RL:'左后',RR:'右后'}
+const phases={hold:'保持',walk:'行走',ambiguous:'不确定',missing:'缺测'}
+const valid=Number.isFinite
+const fmt=x=>valid(x)?x.toFixed(2).replace(/^-/,'−'):'—'
+const signed=x=>x>0?'+'+fmt(x):fmt(x)
+const diff=(a,b)=>valid(a)&&valid(b)?a-b:null
+const mean=xs=>xs.length?xs.reduce((s,n)=>s+n,0)/xs.length:null
+function median(xs){
+  const a=xs.filter(valid).sort((a,b)=>a-b),i=Math.floor(a.length/2)
+  return a.length%2?a[i]:mean(a.slice(i-1,i+1))
+}
+function add(parent,tag,text='',cls=''){
+  const el=document.createElement(tag)
+  el.className=cls
+  el.textContent=text
+  parent.append(el)
+  return el
+}
+$('mae').textContent=fmt(total.base_mae_ms)+' → '
+const alternate=add($('mae'),'em',fmt(total.delay_mae_ms)+' ms')
+if(valid(total.delay_mae_ms)&&valid(total.base_mae_ms)&&total.delay_mae_ms>total.base_mae_ms) alternate.style.color='#ffcca7'
+$('paired').textContent=total.paired+' / '+total.events
+$('nulls').textContent=total.null_hits+' 次'
+for(const c of new Set(rows.map(r=>r.clip))) $('clip').add(new Option(c,c))
+for(const [key,label] of Object.entries(wheels)) $('axis').add(new Option(label+' '+key,key))
+const specs=[
+  ['轮速首次越阈','SE2 起点 → 连续 3 包越阈的首帧','motion',['real_motion_ms','sim_motion_ms']],
+  ['MIT 目标首次非零','SE2 起点 → 轮目标速度首次非零','target',['real_target_ms','sim_target_ms']],
+  ['同向驱动响应','MIT 阶跃 → 同向响应 · 逐轮中位数','response',['real_p50_ms','base_p50_ms','delay_p50_ms']]
+]
+function plot(items,[title,description,kind,keys]){
+  const card=add($('plots'),'article')
+  const response=kind==='response'
+  add(card,'h3',title)
+  add(card,'p',description,'hint')
+  const error=$('measure').value==='error'
+  if(error){
+    if(response){
+      keys=['base_mae_ms','delay_mae_ms']
+    }else{
+      items=items.map(r=>({...r,delta:diff(r[keys[1]],r[keys[0]])}))
+      keys=['delta']
+    }
+    card.querySelector('.hint').textContent=response?'逐轮 MAE · 共同命中窗口':'仿真 − 实机 · 正值表示仿真较晚'
+  }
+  const values=items.flatMap(r=>keys.map(k=>r[k])).filter(valid)
+  const lo=Math.floor(Math.min(0,...values)),hi=Math.ceil(Math.max(1,...values))
+  keys.forEach((key,index)=>{
+    const line=add(card,'div','','series')
+    if(error) index+=1
+    line.style.setProperty('--tone',['var(--teal)','var(--blue)','var(--rust)'][index])
+    const label=key==='delta'?'差值':['实机',response?'立即':'仿真','延后'][index]
+    const group=items.filter(r=>valid(r[key])).sort((a,b)=>a[key]-b[key])
+    add(line,'span',label+' '+group.length)
+    const track=add(line,'div','','track')
+    // Stack nearby samples vertically so ties remain visible.
+    const lanes=[],dots=[]
+    const width=Math.max(1,track.clientWidth)
+    for(const r of group){
+      const x=(r[key]-lo)/(hi-lo)
+      let lane=lanes.findIndex(prev=>(x-prev)*width>=8)
+      if(lane<0) lane=lanes.length
+      lanes[lane]=x
+      const dot=add(track,'i')
+      dot.title=r.clip+' · '+r.axis+' · '+label+' '+fmt(r[key])+' ms'
+      dot.style.left=(100*x)+'%'
+      dots.push([dot,lane])
+    }
+    const pitch=Math.min(8,96/Math.max(1,lanes.length))
+    track.style.setProperty('--size',(pitch-0.6)+'px')
+    track.style.height=(16+Math.max(0,lanes.length-1)*pitch)+'px'
+    for(const [dot,lane] of dots) dot.style.top=(8+lane*pitch)+'px'
+    add(line,'b',fmt(median(group.map(r=>r[key]))))
+  })
+  const scale=add(card,'div','','scale')
+  for(const t of [lo,(hi+lo)/2,hi]) add(scale,'span',String(t))
+  if(response){
+    const complete=items.every(r=>valid(r.paired))
+    const count=complete?items.reduce((s,r)=>s+r.paired,0):null
+    const weighted=key=>count&&items.every(r=>!r.paired||valid(r[key]))?
+      fmt(items.reduce((sum,r)=>sum+r.paired*r[key],0)/count):'—'
+    add(card,'p','MAE '+weighted('base_mae_ms')+' → '+weighted('delay_mae_ms')+' ms · '+(count??'—')+' 次共同命中','note')
+  }else{
+    const label=kind==='motion'?'保持阶段越阈':'越阈早于 MIT 目标首次非零'
+    const ratio=origin=>{
+      const known=items.filter(r=>valid(r[origin+'_motion_ms'])&&
+        (kind==='motion'?r[origin+'_phase']!=='missing':valid(r[origin+'_target_ms'])))
+      const n=known.filter(r=>kind==='motion'?r[origin+'_phase']==='hold':
+        r[origin+'_motion_ms']<r[origin+'_target_ms']).length
+      return n+' / '+known.length
+    }
+    add(card,'small',label+'　实机 '+ratio('real')+'　仿真 '+ratio('sim'),'hint')
+    const errs=items.map(r=>error?r.delta:diff(r[keys[1]],r[keys[0]])).filter(valid).map(Math.abs)
+    add(card,'p','MAE '+fmt(mean(errs))+' ms · 最大 '+(errs.length?fmt(Math.max(...errs)):'—')+' ms · '+errs.length+' / '+items.length+' 对','note')
+  }
+}
+function detail(items){
+  const mode=$('mode').value, response=mode==='response'
+  const head=document.querySelector('thead'),body=document.querySelector('tbody')
+  head.replaceChildren()
+  body.replaceChildren()
+  const h=add(head,'tr')
+  const columns=response?
+    ['窗口','实机命中','立即命中','延后命中','共同命中','实机 P50','立即 P50','延后 P50','立即 MAE','延后 MAE','负对照']:
+    ['实机','仿真','仿真 − 实机','实机阶段','仿真阶段','轮速 RMSE']
+  for(const key of ['片段','轮位',...columns]) add(h,'th',key).scope='col'
+  for(const r of items){
+    const tr=add(body,'tr')
+    add(tr,'td',r.clip)
+    add(tr,'td',wheels[r.axis]+' '+r.axis)
+    const real=r['real_'+mode+'_ms'],sim=r['sim_'+mode+'_ms']
+    const values=response?
+      [r.events,r.real_hits,r.base_hits,r.delay_hits,r.paired,fmt(r.real_p50_ms),fmt(r.base_p50_ms),
+       fmt(r.delay_p50_ms),fmt(r.base_mae_ms),fmt(r.delay_mae_ms),r.null_hits]:
+      [fmt(real),fmt(sim),signed(diff(sim,real)),phases[r.real_phase],phases[r.sim_phase],fmt(r.free_rmse)]
+    for(const value of values) add(tr,'td',value??'—')
+  }
+  $('caption').textContent=response?
+    '命中与负对照均按逐轮阶跃计数，同次多轮阶跃分别统计。P50 为各自命中窗口的中位数，MAE 只取三方共同命中的窗口。时延与误差单位均为 ms，延后指额外等待 5.5 ms。':
+    '时间与差值单位为 ms，正值表示仿真较晚。阶段按轮速首次越阈前一包至第三包判定。整段自由仿真轮速 RMSE 单位为 rad/s。'
+}
+function draw(){
+  const selected=rows.filter(r=>(!$('clip').value||r.clip===$('clip').value)&&(!$('axis').value||r.axis===$('axis').value))
+  $('selection').textContent=new Set(selected.map(r=>r.clip)).size+' 段实录 · '+selected.length+' 条轮轴记录'
+  $('plots').replaceChildren()
+  for(const spec of specs) plot(selected,spec)
+  detail(selected)
+}
+for(const name of ['clip','axis','mode','measure']) $(name).onchange=draw
+$('reset').onclick=()=>{$('clip').value='';$('axis').value='';$('mode').value='response';$('measure').value='time';draw()}
+let size
+window.addEventListener('resize',()=>{
+  cancelAnimationFrame(size)
+  size=requestAnimationFrame(draw)
+})
+draw()
+</script>
+</body>
+</html>

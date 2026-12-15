@@ -1,0 +1,77 @@
+<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P30W · 巡检与复位</title>
+<style>
+*{box-sizing:border-box}body{background:#f2f5f6;color:#172d3c;margin:auto;font:15px/1.55 system-ui,sans-serif;max-width:1150px;padding:30px 4vw}
+h1{font-size:clamp(25px,4vw,40px);margin:.2em 0}h2{font-size:21px;margin:0 0 10px}small,p{color:#485d69}
+main,section{background:white;border:1px solid #cfdce3;padding:22px;border-radius:14px;margin:20px 0}
+select,button{border:1px solid #b8c8d1;padding:7px 10px;background:white;border-radius:7px;font:inherit;color:inherit;cursor:pointer;max-width:100%}
+nav,.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}header,.metrics{display:flex;flex-wrap:wrap;gap:8px 28px}
+header{color:#075d54;font-weight:650;justify-content:space-between}.metrics b{display:block;font-size:25px}
+svg{display:block;width:100%;height:auto}input{width:100%;accent-color:#066f69}
+#cases{font-weight:700;margin-top:14px}#pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:5px;margin:14px 0}
+#pick button{font:600 13px/1.35 monospace;background:#d9f3e9;color:#175c50;border:1px solid transparent;padding:8px 2px}
+#pick .bad{background:#ffe7d4;color:#963d17}#pick .picked{outline:2px solid #152e40;outline-offset:0}
+.b{color:#0a696b}.a{color:#b23d21}#read{font-variant-numeric:tabular-nums;background:#edf3f7;padding:10px}
+@media(max-width:620px){main,section{padding:13px}body{font-size:14px;padding:16px 11px}.metrics b{font-size:20px}svg{min-height:126px}#pick{grid-template-columns:repeat(6,1fr)}}
+</style>
+<header><span>P30W-C0-HW0D3　 /　离线仿真</span><span>复核 01</span></header>
+<h1>定位停更后，巡检为何恢复？</h1>
+<div class="metrics"><span>原方案完成<b>74 / 80</b></span><span>候选方案完成<b>73 / 80</b></span><span>候选点检签收<b>231 / 232</b></span><span>误恢复样本<b>4 条</b></span></div>
+<main><h2>从定位冻结时刻开始</h2>
+<nav><select id="scene" aria-label="工况"><option value="P04_fit1">P04　fit1</option><option value="P04_sr9">P04　SR9</option><option value="P42_fit1">P42　fit1</option><option value="P42_sr9">P42　SR9</option></select>
+<select id="method" aria-label="故障"><option value="restamp">顶视正常，主定位冻结</option><option value="cofreeze">两路位置同时冻结</option></select>
+<select id="policy" aria-label="检查"><option value="0">独立顶视检查</option><option value="4">加 0.1 mm 恢复窗</option></select></nav>
+<div id="cases"></div>
+<p><b class="b">━ 机体实际净位移（仿真）</b>　<b class="a">━ 两路位置均值偏差</b>　┄ 参考线 2.5 mm　┃ 原恢复时刻</p>
+<svg viewBox="0 0 820 270" aria-label="机体位移与位置偏差走势" id="plot"></svg>
+<input id="time" aria-label="故障后时间" type="range" min="0" step="20">
+<div id="read"></div><br><nav><button id="when">原恢复时刻</button><button id="alarm">首个否决</button><button id="toggle">切换恢复窗</button></nav>
+<p>均值偏差按连续 25 对位置的残差向量求均值后取模。锁存后不再更新。误恢复后由试验台下一拍收尾，无法从后段推断自然制动。0.1 mm 是模拟位置舍入精度。冻结位置叠加 0.2 mm 抖动后，8 个前缀只识别出 3 个。</p></main>
+<section><h2>80 张地图的巡检结果</h2><div class="row"><span class="b">完成</span><span class="a">挂起复核</span><button id="issues">只看 7 个未完成</button></div>
+<div id="pick"></div><div id="detail"></div></section>
+<small>80 个不同的简化布局沿用既有地图。面板、顶视和深度均为仿真观测。没有接入在线 GPT 或实机。装卸月台 P09 新增误拦，保留原巡检基准。</small>
+<script>
+const {runs,sites}=/*DATA*/, el=k=>document.getElementById(k),reason={complete:"已返航",window_constant:"停车坐标相同",drift_rotation:"停车转动",drift_displacement:"停车平移",geometry_outside_arrival:"到位几何未通过",trace_end:"输入时序结束"}
+let r,filter=false,selected="P09"
+function choose(){
+ r=runs[['scene','method','policy'].map(k=>el(k).value).join('_')]
+ const lag=r.veto==null?'未报警':r.veto<=r.release?'提前 '+(r.release-r.veto)+' ms 否决':'晚 '+(r.veto-r.release)+' ms 报警'
+ el('cases').textContent=(r.ok?'已拦截，未发运动命令':'已误恢复，出现一拍非零命令')+'　·　'+lag
+ el('cases').className=r.ok?'b':'a'
+ el('alarm').disabled=r.veto==null;el('time').max=(r.d.length-1)*20;at(r.release)
+}
+function at(t){
+ el('time').value=t
+ const i=Math.round(t/20),x=k=>55+740*k/(r.d.length-1),max=Math.max(5,Math.ceil(Math.max(...r.d,...r.r))),y=v=>225-198*v/max
+ const mark=(a,c,b,d,color,dash='')=>`<line x1="${a}" x2="${b}" y1="${c}" y2="${d}" stroke="${color}" stroke-width="2" stroke-dasharray="${dash}"/>`
+ let g=''
+ for(let j=0;j<=4;j++){
+ const v=max*j/4,px=x((r.d.length-1)*j/4)
+ g+=mark(55,y(v),795,y(v),'#eaf0f4')+`<text x="3" y="${y(v)+6}">${+v.toFixed(1)}</text><text x="${px}" y="250" text-anchor="middle">${(j*el('time').max/4000).toFixed(2)}</text>`
+ }
+ g+='<text x="3" y="17">mm</text><text x="14" y="250">秒</text>'
+ g+=mark(55,y(2.5),795,y(2.5),'#b74b35','6 6')+mark(x(r.release/20),14,x(r.release/20),225,'#263e57')
+ for(const [v,col] of [[r.d,'#0a696b'],[r.r,'#b23d21']]){
+ const pts=v.map((n,k)=>n==null?'':x(k)+','+y(n)).join(' ')
+ g+=`<polyline points="${pts}" stroke="${col}" stroke-width="3" fill="none"/>`
+ if(v[i]!=null)g+=`<circle cx="${x(i)}" cy="${y(v[i])}" r="6" fill="${col}"/>`
+ }
+ el('plot').innerHTML=g+mark(x(i),14,x(i),225,'#426d99','4 5')
+ el('read').textContent=t+' ms　净位移 '+r.d[i].toFixed(2)+' mm　均值偏差 '+(r.r[i]==null?'已锁存':r.r[i].toFixed(2)+' mm')
+}
+function show(){
+ const a=sites.find(v=>v.site===selected)
+ el('pick').replaceChildren()
+ for(const s of sites){
+ if(filter&&+s.strict)continue
+ const b=document.createElement('button');b.textContent=s.site;b.title=s.label;b.className=(+s.strict?'':'bad ')+(selected===s.site?'picked':'')
+ b.onclick=()=>{selected=s.site;show()};el('pick').append(b)
+ }
+ el('detail').textContent=a.site+'　'+a.label+'　'+reason[a.reason]+'　｜　基准'+(+a.baseline?'完成':'挂起')+'　｜　步骤 '+a.steps+'　签收 '+a.signed+' / '+a.photos+'　｜　行程 '+(+a.distance_m).toFixed(1)+' m　末端距起点 '+(+a.home_mm/1000).toFixed(3)+' m'
+}
+for(const id of ['scene','method','policy'])el(id).onchange=choose
+el('time').oninput=e=>at(+e.target.value);el('when').onclick=()=>at(r.release);el('alarm').onclick=()=>at(r.veto)
+el('toggle').onclick=()=>{el('policy').value=el('policy').value==='0'?'4':'0';choose()}
+el('issues').onclick=()=>{filter=!filter;el('issues').textContent=filter?'查看全部':'只看 7 个未完成';if(filter)selected='P09';show()}
+choose();show();
+</script></html>

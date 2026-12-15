@@ -1,0 +1,70 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>P30W 巡检复核</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef2f4;color:#173242;font:15px/1.62 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}header{color:white;background:#123447;box-shadow:inset 0 -4px #2eafaa}main,header>div{max-width:1180px;padding:22px 26px;margin:auto}
+h1,h2,h3,p{margin:0}h1{font-size:28px;letter-spacing:1px}h2{font-size:21px}header small{color:#99d9d8;font:600 13px monospace;letter-spacing:1px}
+.row,nav{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.between{justify-content:space-between}.panes{display:grid;grid-template-columns:1.45fr 1fr;gap:14px}.panes>*{min-width:0}
+article,.band{background:#fff;border:1px solid #dce4e8;border-radius:12px;padding:20px}.band{display:grid;grid-template-columns:repeat(4,1fr);margin:0 0 18px;gap:14px;padding:15px 20px}.band strong{font:600 24px system-ui;color:#006e6d;display:block}
+label,small,.note,.band,footer{color:#4d6675;font-size:13px}select,button{font:inherit;max-width:100%;border:1px solid #bbccd5;padding:7px 13px;color:inherit;background:white;border-radius:8px;cursor:pointer}select{padding-right:4px}button[aria-pressed=true],button:hover{background:#145570;border-color:#145570;color:white}
+svg{width:100%;display:block}#map{height:350px;margin:9px 0;background:#f2f7f8;border-radius:8px}input{accent-color:#00817c;min-width:0;flex:1}nav{margin-bottom:12px}
+.good,.bad{font-weight:700;color:#00706c}.bad{color:#a8471b}#chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:13px 0}.box{border-radius:7px;background:#edf5f5;padding:10px}.box b{display:block;font-size:16px}.note{margin-top:10px}.callout{padding:13px;background:#fff4e6;border-radius:6px;margin:13px 0}.muted{color:#587383}code{font:13px monospace;overflow-wrap:anywhere}.section{margin-top:26px;margin-bottom:12px}.key{display:inline-block;width:12px;height:4px;margin-right:5px;vertical-align:middle}.axes{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:12px}.axes div{font-size:12px;border-radius:5px;padding:6px;color:#153c46}.axes b{display:block;font-size:14px}.legend{font-size:13px;gap:15px}footer{padding-top:19px}
+@media(max-width:840px){.panes{grid-template-columns:1fr}.band{grid-template-columns:1fr 1fr}main,header>div{padding:14px}article{padding:13px}h1{font-size:23px}#map{height:305px}.axes div{font-size:11px;padding:5px}.axes b{font-size:12px}.band strong{font-size:21px}button,select{font-size:14px}}
+</style>
+<header><div class="row between"><div><small>P30W-C0-HW0D3　 /　 SIM LAB</small><h1>巡检调度与收尾复核</h1></div><div>离线仿真　·　未接实机</div></div></header>
+<main>
+<div class="band"><div>完成巡检并返航<strong>117 / 124</strong></div><div>两条调度路径轨迹相同<strong>124 / 124</strong></div><div>点检签收<strong>363 / 364</strong></div><div>进入人工复核<strong style="color:#a8471b">7 张图</strong></div></div>
+<nav><button id="all" onclick="filter(false)">全部布局</button><button id="failed" onclick="filter(true)">只看未完成</button><select id="scene" aria-label="巡检地图" onchange="show()"></select><button onclick="step(-1)">上一张</button><button onclick="step(1)">下一张</button></nav>
+<div class="panes">
+<article><div class="row between"><h2 id="name"></h2><b id="ok"></b></div><p id="challenge" class="muted"></p>
+<svg role="img" aria-label="巡检轨迹和三个点位" id="map"></svg>
+<div class="row"><input type="range" aria-label="仿真时刻" id="time" min="0" oninput="draw()"><output id="seconds"></output></div>
+<div class="row legend"><span style="color:#00827d">● 已行驶轨迹</span><span style="color:#c76623">◆ 当前机身</span><span>H 起点及返航点</span></div></article>
+<article><h2>调度结果</h2><p id="progress"></p><div id="chips"></div><div id="notice"></div>
+<p><b>混合架构</b>　首轮超时，第二次返回提案</p><p><b>GPTAgent</b>　首轮返回提案</p>
+<p class="note">使用脚本提供相同路线，并在同一仿真环境中执行。逐图核对轨迹摘要、回执、解除暂停记录和点检时序。尚未接入在线模型。</p>
+<p class="note">物理轨迹 SHA-256</p><code id="digest"></code><p class="note">路线按 0.5 秒取样，保留最后一帧。地图省略墙体高度，坐标单位为米。</p></article></div>
+<div class="section row between"><h2>历史转向　·　切换后响应</h2><select id="event" aria-label="收尾段" onchange="turn()"><option value="0">D1 左转</option><option value="1">D1 右转</option><option value="2" selected>D2 左转</option><option value="3">D2 右转</option></select></div>
+<div class="panes"><article><div class="row between"><b>切换后的累计航向变化（°）</b><select id="variant" aria-label="参照方法" onchange="turn()"><option value="replay">回放实测 MIT</option><option value="first">只给首条实测指令</option><option value="hold">持续保持首条指令</option></select></div>
+<svg id="plot" role="img" aria-label="仿真和实测航向变化"></svg>
+<div class="row legend"><span><i class="key" style="background:#163952"></i>IMU</span><span><i class="key" style="background:#00877d"></i>重置后纯预测</span><span><i class="key" style="background:#cf7132"></i>所选参照</span></div>
+<p id="compare" class="note"></p></article><article><h3>前 200 毫秒逐轴 RMSE</h3><p class="note">重置后纯预测与实测对比。前三排为腿位 rad，末排为轮速 rad/s。颜色深浅在每排内比较。</p><div id="axes" class="axes"></div><p class="note">从实测切换点重新起算。当前四段来自同一场，不能证明整趟仿真或独立场次达标。</p></article></div>
+<footer>双摄 10,602 帧均已关联不晚于画面板时的 IMU，含 2 帧定向流补充。板时未独立校准至曝光时间。</footer>
+</main>
+<script>
+const data=__DATA__, el=id=>document.getElementById(id), txt=(id,v)=>el(id).textContent=v
+let list,site
+const reasons={drift_rotation:'停车时航向漂移报警',drift_displacement:'停车时位移上界报警',geometry_outside_arrival:'到位几何复核未通过',trace_end:'轨迹结束时任务未完成',complete:'三站签收并返航，停稳复核通过'}
+function filter(f){list=data.sites.filter(s=>!f||!s.ok);el('all').setAttribute('aria-pressed',!f);el('failed').setAttribute('aria-pressed',f);el('scene').replaceChildren(...list.map(s=>new Option(s.id+'  '+s.label,s.id)));show()}
+function step(n){let o=el('scene');o.selectedIndex=(o.selectedIndex+n+list.length)%list.length;show()}
+function show(){
+ site=list[el('scene').selectedIndex];let s=site
+ txt('name',s.id+'　'+s.label);txt('challenge',s.family+' · '+s.challenge+'　'+s.geometry.join(' × ')+' m')
+ txt('ok',s.ok?'完成':'待复核');el('ok').className=s.ok?'good':'bad';txt('digest',s.trace)
+ el('notice').className=s.ok?'box good':'callout bad';txt('notice',reasons[s.reason]+(s.alarm?' · '+s.alarm/1000+' s':''))
+ el('time').max=s.curve.length-1;el('time').value=el('time').max;draw()
+}
+function draw(){
+ let s=site,i=+el('time').value,[now,x,y]=s.curve[i],[w,h]=s.geometry
+ let svg=el('map');svg.setAttribute('viewBox',[-.6,-.6,w+1.2,h+1.2].join(' '))
+ const line=(a,c,width)=>'<polyline fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="'+c+'" stroke-width="'+width+'" points="'+a.map(p=>p[1]+','+(h-p[2])).join(' ')+'"/>'
+ let g='<rect width="'+w+'" height="'+h+'" fill="white" stroke="#aec4c8" stroke-width=".05"/>'
+ for(let [a,b,c,d] of s.walls)g+='<rect x="'+a+'" y="'+(h-d)+'" width="'+(c-a)+'" height="'+(d-b)+'" fill="#b6c9cf" rx=".08"/>'
+ g+=line(s.curve,'#c7dbd9',.08)+line(s.curve.slice(0,i+1),'#00827d',.09)
+ ;[s.home,...s.points].forEach(([a,b],j)=>g+='<circle cx="'+a+'" cy="'+(h-b)+'" r=".32" fill="#17384e"/><text font-size=".42" x="'+a+'" y="'+(h-b+.15)+'" fill="white" text-anchor="middle">'+(j||'H')+'</text>')
+ svg.innerHTML=g+'<rect x="-.17" y="-.17" width=".34" height=".34" transform="translate('+x+' '+(h-y)+') rotate(45)" fill="#ec7629" stroke="white" stroke-width=".04"/>'
+ txt('seconds',now.toFixed(2)+' s');txt('progress','截至所选时刻，已收到 '+s.ack.filter(t=>t<=now).length+' / '+s.tasks+' 个阶段回执')
+ el('chips').innerHTML=[1,2,3].map(n=>{let p=s.photos.find(t=>t[0]===n&&t[1]<=now);return '<div class="box"><small>点位 '+n+'</small><b>'+(p?(p[2]?'已签收':'未签收'):'未取证')+'</b>'+(p?p[1]+' s':'—')+'</div>'}).join('')
+}
+function turn(){
+ let a=data.turns[+el('event').value],s=a.series,arr=[s.imu,s.predict,s[el('variant').value]],vals=arr.flat()
+ let lo=Math.floor(Math.min(...vals)),hi=Math.ceil(Math.max(...vals)),y=v=>218-190*(v-lo)/(hi-lo),end=20*(s.imu.length-1),x=ms=>50+520*ms/end
+ let svg=el('plot');svg.setAttribute('viewBox','0 0 610 260')
+ let g='<rect x="'+x(a.from_ms)+'" y="28" height="190" width="'+(x(a.to_ms)-x(a.from_ms))+'" fill="#e6f4f1"/>'
+ for(let j=0;j<5;j++){let n=lo+(hi-lo)*j/4;g+='<path d="M50 '+y(n)+' h520" stroke="#c6d5d9"/><text fill="#476472" text-anchor="end" x="44" y="'+(y(n)+5)+'">'+n.toFixed(1)+'</text>'}
+ for(let ms of [0,end/2,end])g+='<text x="'+x(ms)+'" fill="#476472" y="244" text-anchor="middle">'+ms+' ms</text>'
+ arr.forEach((line,i)=>g+='<polyline fill="none" stroke-width="3" stroke="'+['#163952','#00877d','#cf7132'][i]+'" points="'+line.map((v,j)=>x(j*20)+','+y(v)).join(' ')+'"/>')
+ svg.innerHTML=g;txt('compare','浅绿为双摄取样范围。各路按自身窗口求增量后取平均，IMU '+a.imu.toFixed(3)+'°，双摄 '+a.visual.toFixed(3)+'°，全程 SR9 '+a.sr9.toFixed(3)+'°，重置后纯预测 '+a.turn.toFixed(3)+'°。')
+ el('axes').innerHTML=a.axes.map(({rmse},i)=>{let j=i>>2,m=Math.max(...a.axes.slice(4*j,4*j+4).map(v=>v.rmse));return '<div style="background:rgba(24,144,144,'+(.05+.23*rmse/(m||1))+')">'+['左前','右前','左后','右后'][i%4]+['髋','大腿','小腿','轮'][j]+'<b>'+rmse.toFixed(4)+'</b></div>'}).join('')
+}
+filter(false);turn()
+</script></html>

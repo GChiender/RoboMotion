@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/../../.."
+t="$PWD/unit_tests/task_p30w_s2r_unified/pipe"
+py="$HOME/miniconda3/envs/p30-sim2sim/bin/python"
+export PYTHONPATH="$PWD/Tools/p30w_motion:$PWD/Tools" PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 CUDA_VISIBLE_DEVICES=""
+export MUJOCO_GL=egl LANGSMITH_TRACING=false LANGCHAIN_TRACING=false LANGCHAIN_TRACING_V2=false
+case ${1:-verify} in
+ red|green|regression) exec /usr/bin/python3 "${P30W_TEST_RUNNER:-unit_test_line.py}" --root "$t" --task task_p30w_s2r_unified --phase "$1" -- "$py" -B -m unittest discover -v -s "${2:-$t}";;
+ verify)
+   sha256sum --quiet -c "$t/SHA256SUMS"
+   "$py" -B -m unittest discover -v -s "$t"
+   "$py" -B -m s2r_unified.pipe_run --verify "$t/正式"
+   echo 'MATCH pipe';;
+ run) exec "$py" -B -m s2r_unified.pipe_run "${2:?new folder}" ;;
+ *) exit 2 ;;
+esac

@@ -1,0 +1,98 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>P30W · 双摄转向复核</title>
+<style>
+:root{--navy:#132d40;--sea:#006e6b;--amber:#b24912;--ink:#19374b;--quiet:#506779;--border:#d1dfe3;--paper:#fff}
+*{box-sizing:border-box}body{margin:0;background:#f1f5f6;color:var(--ink);font:15px/1.56 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{margin:auto;max-width:1290px;padding:24px 28px}header,.row,nav,.switch,.scrub,.legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,.row{justify-content:space-between}header{border-bottom:1px solid var(--border);padding-bottom:15px}small,.quiet,footer{color:var(--quiet);font-size:13px}.kicker{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.09em;color:var(--sea)}h1,h2,p{margin:0}h1{font-size:clamp(24px,3vw,31px);letter-spacing:.015em}h2{font-size:18px;margin-bottom:8px}nav{gap:7px;padding:15px 0}button{font:inherit;font-weight:550;font-size:14px;padding:8px 12px;border-radius:8px;border:1px solid #c3d6dd;background:white;color:inherit;cursor:pointer}button:not(:disabled):hover{border-color:var(--sea);box-shadow:0 1px 3px #006e6b26}button:disabled{opacity:.4;cursor:default}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #189e96;outline-offset:3px}button[aria-pressed=true]{color:#fff;background:var(--navy);border-color:var(--navy)}#cams button[aria-pressed=true]{background:var(--sea);border-color:var(--sea)}.switch{gap:5px}#cams{margin-left:auto}.sheet{background:white;border:1px solid var(--border);border-radius:14px;padding:18px;min-width:0}section{display:grid;grid-template-columns:minmax(0,1fr) 323px;gap:15px;margin-bottom:15px}#axis button{padding:6px 10px}.legend{gap:18px;font-size:13px;margin:12px 0 6px}.legend b:before{content:"";display:inline-block;vertical-align:middle;width:20px;border-top:3px solid;margin-right:6px}.legend b:nth-child(2):before{border-top-style:dashed}.flow{color:var(--sea)}.gyro{color:var(--amber)}svg{width:100%;display:block;cursor:crosshair;touch-action:pan-y}output{font-family:ui-monospace,monospace;font-size:14px}input{flex:1;accent-color:var(--sea);min-width:60px;cursor:pointer}.scrub{flex-wrap:nowrap;gap:8px}.scrub button{padding:4px 9px}.sector{background:#dbf2ed;color:#004f4b;padding:3px 9px;border-radius:18px;font-size:13px}.muted{font-size:13px;background:#edf4f5;border-radius:7px;padding:9px 12px;margin-top:12px;color:var(--quiet)}table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:right;padding:9px 5px;border-bottom:1px solid #dde6e9;white-space:nowrap}th{font-size:13px;font-weight:560;color:var(--quiet)}td:first-child,th:first-child{text-align:left}tr:last-child td{border:0}.picked{background:#eff6f7;font-weight:650}dl{margin:8px 0}dt{color:var(--quiet);font-size:12px}dd{margin:0 0 9px;font-size:15px}#hashes{display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:13px}code{display:block;font-size:12px;line-height:1.5;word-break:break-all;user-select:all;color:var(--quiet);padding-top:4px}summary{cursor:pointer;font-weight:600;padding:4px 0}#overview{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}.metric{background:#eef4f5;border-radius:8px;padding:9px 11px}.big{font-size:23px;line-height:1.32;display:block;font-weight:650}footer{margin:12px 0}#meta{font-weight:600}#cards{display:grid;grid-template-columns:1.25fr 1fr;gap:15px;margin-bottom:15px}#scores td{font-family:ui-monospace,monospace}#scores td:first-child{font-family:inherit}#time{min-width:65px}
+@media(max-width:1050px){#cams{margin-left:0}#cards,section{grid-template-columns:1fr}main{padding:15px}#selector{width:100%}}@media(max-width:530px){main{padding:11px}.sheet{padding:12px}.row{gap:6px}nav{padding:11px 0}#selector{display:grid;grid-template-columns:repeat(2,1fr)}.switch button{font-size:13px;padding:7px}#axis button{padding:6px 8px}.legend{gap:8px}#hashes{grid-template-columns:1fr}#scores td,#scores th{font-size:12px;padding:8px 3px}.scrub{gap:4px}.big{font-size:20px}#plot{margin-left:-6px;width:calc(100% + 12px)}}
+</style>
+<main><header><div><div class="kicker">P30W　 /　 CAPTURE REVIEW</div><h1>双摄与陀螺的转向复核</h1></div><div><b>6 段动作　·　963 个相机区间</b><p class="quiet">历史实录与离线仿真　/　无设备连接</p></div></header>
+<nav><div class="switch" id="selector"></div><div id="cams" class="switch"></div></nav>
+<section><article class="sheet">
+<div class="row"><div><h2 id="title"></h2><small id="count"></small></div><div id="axis" class="switch"></div></div>
+<div class="legend"><b class="flow">光流估计</b><b class="gyro">实测陀螺</b><span class="quiet">帧间平均角速度　rad/s</span></div>
+<svg id="plot" role="img" aria-label="双序列角速度曲线，点击选取帧区间"></svg>
+<div class="scrub"><button id="prev" aria-label="上一帧区间">←</button><input type="range" id="slider" min="0" step="1" aria-label="选择帧区间"><button id="next" aria-label="下一帧区间">→</button><output id="time"></output><button id="worst">最大差</button></div>
+<div class="muted">点击曲线或拖动滑块逐帧复核。横轴为本次非零指令开始后的秒数，标点取各路板时加 11 ms 的帧间中点。帧号不连续处留空。</div>
+</article>
+<aside class="sheet"><div class="row"><b id="meta"></b><span id="phase" class="sector"></span></div>
+<dl><dt>板端原始区间，距动作开始</dt><dd id="raw"></dd><dt>陀螺积分参考区间</dt><dd id="ref"></dd><dt>末帧从驱动标时到出队</dt><dd id="delay"></dd></dl>
+<table><thead><tr><th>轴</th><th class="flow">光流</th><th class="gyro">陀螺</th><th>绝对差</th></tr></thead><tbody id="sample"></tbody></table>
+<div class="muted" id="turn"></div></aside></section>
+<div id="cards"><article class="sheet"><h2>自由仿真相对光流的误差</h2><div class="quiet">当前动作与镜头的整段 RMSE，单位 rad/s</div>
+<table id="scores"><thead><tr><th>轮轴假设</th><th>三轴</th><th>横滚俯仰</th><th>偏航</th></tr></thead><tbody id="metrics"></tbody></table>
+<p class="quiet">第三组将轮轴指令推迟 4 ms，再加入时间常数为 1 ms 的一阶力矩响应。各组只用初态和速度指令运行。</p></article>
+<article class="sheet"><h2>实测陀螺相对光流的误差</h2><div class="quiet">当前动作与镜头的整段 RMSE，单位 rad/s</div><div id="overview"></div>
+<p class="muted">光流受视差和镜头模型影响。约 10 Hz 的画面只用于核对帧间运动。11 ms 是两路合并比较时选定的相对偏移，不能据此推断曝光或驱动内部时延。</p></article></div>
+<details class="sheet" open><summary>本机帧索引　·　SHA-256</summary><div id="hashes"></div><p class="quiet">在本机按分片查找从 0 计数的行，读取同名 .mjpg 中对应的 JPEG 字节核对哈希。页面只包含帧定位信息和运动指标，无原始图像。</p></details>
+<footer>数据来自 C、D 两场开发记录，镜头参数用过 D1，尚未完成独立场次验证。左右方向按机身坐标系标注。每个镜头各用自身时间，切换时自动靠近原时刻。</footer></main>
+<script>
+'use strict';
+const series=@@SERIES@@;
+const el=id=>document.getElementById(id),plot=el('plot'),slider=el('slider');
+const names=['C5　左转','C6　右转','D7　左转','D8　右转','D9　左转','D10　右转'],cams=['后视 video0','前视 video2'],axes=['X 横滚','Y 俯仰','Z 偏航'],phases={start:'起转',cruise:'巡航',stop:'收尾'};
+let active=2,cam=0,axis=2,at=0,records=[],group,geom;
+function choices(id,titles,fn){
+ titles.forEach((title,i)=>{const b=document.createElement('button');b.textContent=title;b.onclick=()=>fn(i);el(id).append(b)})
+}
+function chosen(id,i){[...el(id).children].forEach((b,k)=>b.setAttribute('aria-pressed',i===k))}
+const gap=(r,j)=>Math.abs(r.image[j]-r.gyro[j]);
+const fmt=(n,d=4)=>n.toFixed(d).replace(/^-0\.0000$/,'0.0000');
+const nearest=t=>records.reduce((a,r,i)=>Math.abs(r.t-t)<Math.abs(records[a].t-t)?i:a,0);
+const worst=()=>records.reduce((a,r,i)=>gap(r,axis)>gap(records[a],axis)?i:a,0);
+function draw(){
+ const W=Math.max(290,Math.round(plot.getBoundingClientRect().width)),H=W<460?224:276,L=W<460?42:51,R=W-16,T=18,B=H-33;
+ const mx=Math.ceil(records.at(-1).t/500)*500;
+ const height=Math.max(...records.flatMap(r=>[Math.abs(r.image[axis]),Math.abs(r.gyro[axis])]));
+ const inc=height>1?.2:height>.4?.1:.025,cap=Math.max(inc,Math.ceil(height*1.04/inc)*inc);
+ const x=t=>L+(R-L)*t/mx,y=v=>T+(B-T)*(.5-v/(2*cap));
+ geom={W,L,R,mx,x,y,T,B};
+ plot.setAttribute('viewBox','0 0 '+W+' '+H);
+ let s='';const ticks=W<440?4:6;
+ for(let i=0;i<=ticks;i++){
+   const q=mx*i/ticks,px=x(q);s+='<path d="M'+px+' '+T+' V'+B+'" stroke="#e2eaed"/><text text-anchor="middle" fill="#55717f" font-size="11" x="'+px+'" y="'+(B+17)+'">'+(q/1000).toFixed(1)+'</text>'
+ }
+ for(let i=-2;i<=2;i++){
+  const v=i*cap/2,py=y(v);s+='<path d="M'+L+' '+py+' H'+R+'" stroke="'+(i===0?'#a3b9bf':'#e2eaed')+'"/><text text-anchor="end" fill="#55717f" font-size="11" x="'+(L-6)+'" y="'+(py+4)+'">'+(v===0?'0':fmt(v,cap<.3?3:2))+'</text>'
+ }
+ function line(field,color,dash){
+   const d=records.map((r,i)=>(!i||r.i!==records[i-1].i+1?'M':'L')+x(r.t)+' '+y(r[field][axis])).join(' ');
+   return '<path d="'+d+'" stroke="'+color+'" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" stroke-dasharray="'+dash+'"/>'
+ }
+ plot.innerHTML=s+line('image','#006e6b','none')+line('gyro','#b24912','5 4')+'<g id="marker"/>';
+ seek(at)
+}
+function seek(i){
+ at=Math.max(0,Math.min(records.length-1,i));slider.value=at;
+ const r=records[at],{x,y,T,B}=geom;
+ el('marker').innerHTML='<path d="M'+x(r.t)+' '+T+' V'+B+'" stroke="#1c3e4e" stroke-width="1.5"/>'+
+ ['image','gyro'].map((q,j)=>'<circle cx="'+x(r.t)+'" cy="'+y(r[q][axis])+'" r="'+(j?3.3:5.2)+'" stroke="white" fill="'+(j?'#b24912':'#006e6b')+'" stroke-width="1.5"/>').join('');
+ el('prev').disabled=!at;el('next').disabled=at===records.length-1;el('time').textContent=fmt(r.t/1000,3)+' s';
+ el('meta').textContent='#'+(r.i-1)+' → #'+r.i;el('phase').textContent=phases[r.phase];
+ el('raw').textContent=fmt(r.a,3)+' 至 '+fmt(r.b,3)+' ms';
+ el('ref').textContent=fmt(r.a+11,3)+' 至 '+fmt(r.b+11,3)+' ms';
+ el('delay').textContent=fmt(r.wait,3)+' ms';
+ el('sample').innerHTML=axes.map((z,k)=>'<tr class="'+(k===axis?'picked':'')+'"><td>'+z.slice(0,1)+'</td><td>'+fmt(r.image[k])+'</td><td>'+fmt(r.gyro[k])+'</td><td>'+fmt(gap(r,k))+'</td></tr>').join('');
+ const angle=(r.b-r.a)/1000*180/Math.PI;
+ el('turn').textContent=axes[axis]+' 帧间转角　光流 '+fmt(r.image[axis]*angle,3)+'°，陀螺 '+fmt(r.gyro[axis]*angle,3)+'°。';
+ el('hashes').innerHTML=r.refs.map(([seg,index,hash],j)=>'<div><b>#'+(r.i-1+j)+'</b>　'+group.camera+'/'+String(seg).padStart(7,'0')+'.jsonl　行索引 '+index+'<code>'+hash+'</code></div>').join('')
+}
+function show(t){
+ group=series[2*active+cam];records=group.rows;
+ chosen('selector',active);chosen('cams',cam);chosen('axis',axis);
+ el('title').textContent=names[active]+'　·　'+cams[cam];
+ el('count').textContent=records.length+' 个区间　/　'+axes[axis]+' 角速度';
+ slider.max=records.length-1;
+ el('metrics').innerHTML=group.metrics.map((r,i)=>'<tr><td>'+['原时序','延迟 4 ms','4 ms + 一阶 1 ms'][i]+'</td>'+r.map(x=>'<td>'+fmt(x,5)+'</td>').join('')+'</tr>').join('');
+ const rmse=ids=>Math.sqrt(records.reduce((acc,r)=>acc+ids.reduce((s,k)=>s+gap(r,k)**2,0),0)/(ids.length*records.length));
+ el('overview').innerHTML=[[[0,1,2],'三轴'],[[2],'偏航']].map(([ids,title])=>'<div class="metric"><small>'+title+'</small><b class="big">'+fmt(rmse(ids),5)+'</b></div>').join('');
+ at=t===null?worst():nearest(t);draw()
+}
+choices('selector',names,j=>{active=j;show(null)});
+choices('cams',cams,j=>{cam=j;show(records[at].t)});
+choices('axis',axes,j=>{axis=j;show(records[at].t)});
+el('next').onclick=()=>seek(at+1);el('prev').onclick=()=>seek(at-1);
+el('worst').onclick=()=>seek(worst());slider.oninput=()=>seek(+slider.value);
+plot.onclick=e=>{const b=plot.getBoundingClientRect();seek(nearest(((e.clientX-b.left)*geom.W/b.width-geom.L)/(geom.R-geom.L)*geom.mx))};
+window.addEventListener('resize',draw);show(null)
+</script></html>

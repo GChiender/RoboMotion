@@ -1,0 +1,45 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>P30W · 仿真控制台</title><link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/style.css">
+<script type="importmap">{"imports":{"three":"/three.module.min.js"}}</script>
+<script type="module" src="/ui.js"></script></head><body>
+<header><img src="/logo.svg" alt=""><strong>P30W</strong><span class="slash"></span><h1>仿真控制台</h1><span class="engine">MuJoCo</span><div class="push"></div><span id="online" class="lamp">正在连接</span><button id="help"><i data-i="help"></i><span>操作说明</span></button></header>
+<main><article>
+<section id="stage" aria-label="实时仿真场景">
+<div id="space"></div>
+<div class="stage-top"><div id="place"><i data-i="pin"></i><b id="title">正在初始化场景</b><span id="code"></span></div>
+<div class="switch" id="camera"><button data-view="follow" class="active">跟随</button><button data-view="world">全景</button><button data-view="top">俯视</button></div></div>
+<div id="mapbox"><button id="map" title="切换全景和跟随"><canvas width="370" height="300"></canvas><span>N ↑</span></button></div>
+<div id="tools"><button id="plus" title="放大" aria-label="放大"><i data-i="plus"></i></button><button id="minus" title="缩小" aria-label="缩小"><i data-i="minus"></i></button><button id="center" title="复位相机" aria-label="复位相机"><i data-i="target"></i></button><button id="full" title="全屏场景" aria-label="全屏场景"><i data-i="full"></i></button></div>
+<div id="notice" hidden></div>
+<div id="loading">正在加载原机模型…</div>
+</section>
+<div id="timeline"><div id="line"><span id="runState" class="lamp">准备中</span><span id="task">加载巡检路线</span><span class="push"></span><span id="timer">00:00.00</span></div>
+<div id="progress"></div></div>
+</article>
+<aside>
+<section id="controls">
+<h2><i data-i="settings"></i>仿真控制<span class="push"></span><small>仅本机</small></h2>
+<div class="switch" id="mode"><button data-mode="auto" class="active"><i data-i="route"></i>自动巡检</button><button data-mode="manual"><i data-i="pad"></i>手动驾驶</button></div>
+<div id="selects"><label>场地 <span class="meta" id="total"></span><select id="site" aria-label="选择场地"></select></label>
+<label id="caseLabel">工况<select id="case" aria-label="选择工况"></select></label></div>
+<div id="driver" hidden>
+<div id="tuning">
+<div><label for="speed" title="前进 0–1.00 m/s，后退和横移最高 0.35 m/s">前进速度 <small>≤ 1 m/s</small></label><div class="axis"><input id="speedRange" aria-label="前进速度滑块" type="range"><input id="speed" type="number" inputmode="decimal"></div></div>
+<div><label for="yaw">旋转速度 <small>rad/s</small></label><div class="axis"><input id="yawRange" aria-label="旋转速度滑块" type="range"><input id="yaw" type="number" inputmode="decimal"></div></div>
+</div>
+<button id="arcSummary" title="比较各段转弯半径与拟合误差">
+<span>指令半径 <b id="nominal">—</b></span>
+<span><span id="arcLabel">轨迹拟合</span> <b id="measured">—</b></span>
+<span>记录 ›</span></button>
+<div id="keys"></div></div>
+<div id="pace"><label>仿真倍率</label><div class="switch" id="rate"></div></div>
+<div id="buttons"><button id="play" class="primary" disabled>加载中</button><button id="step" title="暂停时推进 20 毫秒"><i data-i="step"></i>单步</button><button id="reset" title="回到起点"><i data-i="reset"></i>重置</button></div>
+</section>
+<section id="monitor">
+<h2><i data-i="pulse"></i>实时反馈<span class="push"></span><a id="save" hidden download>导出 CSV</a><button id="joints">16 轴详情<i data-i="next"></i></button></h2>
+<div id="readouts"></div>
+<div class="traceHead"><span class="dot">横滚 <b id="roll">—</b></span><span class="dot blue">俯仰 <b id="pitch">—</b></span><small class="push">最近 8 s</small></div>
+<canvas id="trace" width="660" height="165"></canvas>
+</section></aside></main>
+<dialog id="dialog"><div id="dialogTop"><h2 id="dialogTitle"></h2><button id="close" aria-label="关闭"><i data-i="close"></i></button></div><div id="detail"></div></dialog>
+</body></html>

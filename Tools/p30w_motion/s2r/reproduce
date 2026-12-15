@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Recalculate this recording in a fresh private directory. No upload or control path.
+set -euo pipefail
+umask 077
+cd "$(dirname "$(realpath "$0")")/../../.."
+export PYTHONPATH="$PWD/Tools/p30w_motion:$PWD/Tools"
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
+p=~/miniconda3/envs/p30-sim2sim/bin/python
+py=/usr/bin/python3
+base=~/Workspace/RoboDog/实验
+id=手动双向三圈_20261212T100859Z
+old="$base/P30W_运动采集/步控_20261212T022002_376950376Z"
+s="$base/P30W_运动采集/$id"
+a="$base/P30W_动作整理/$id"
+input="$a/主操作段_原频率.npz"
+out="$(mktemp -d "$base/P30W_仿真训练/离线复算_100859_XXXXXXXX")"
+echo "$out"
+export P30W_REPLAY_OUTPUT="$out/物理回放"
+mkdir "$P30W_REPLAY_OUTPUT"
+phys="$PWD/Tools/p30w_motion/s2r_physics"
+"$py" -Bu -m s2r.identify "$input" "$out/转向模型" "$old"
+"$py" -Bu -m s2r.refine "$out/转向模型" "$old"
+for stage in launch score_case report probe right_only verify
+do
+    "$p" -Bu "$phys/$stage.py"
+done
+"$py" -Bu "$phys/plot.py"
+"$p" -Bu -m s2r.native "$out" "$input"
+"$p" -Bu -m s2r.contact "$out" "$input"
+"$py" -Bu -m s2r.train "$out"
+"$py" -Bu -m s2r_vision.build "$s" "$a" "$out/视觉"
+"$p" -Bu -m s2r.loop "$out" "$s"
+"$p" -Bu -m s2r.fuse "$out" "$s"
+"$p" -Bu -m s2r.fuse "$out" "$s" paired
+"$py" -Bu -m s2r.assess "$out" "$input" "$out/验收"
+"$py" -Bu -m s2r.figure "$out" "$input" "$out/验收"
+echo "已完成本地复算 $out"

@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>巡检地图与双摄时序 · P30W</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#f3f5f2;--ink:#122e35;--tone:#466168;--line:#d2dfdb;--green:#007968;--light:#e1f3eb;--rust:#a83c21;--fade:#fbeee6}
+body{margin:auto;padding:18px 26px 28px;max-width:1250px;background:var(--paper);color:var(--ink);font:15px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:clamp(23px,3vw,32px);letter-spacing:-.05em}
+h2{font-size:18px}h3{font-size:15px}
+header,.bar,.tabs,.key,.row,.brand{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.brand{font-size:12px;font-weight:700;letter-spacing:.12em;border-bottom:1.5px solid #17363c;padding-bottom:9px}
+header{margin:13px 0 16px}header>div{max-width:100%}
+.brand span:last-child{letter-spacing:.03em;color:var(--green)}
+small,.hint,label,footer{font-size:13px;color:var(--tone)}
+button,select{cursor:pointer;max-width:100%;border:1px solid #b3c6c2;border-radius:8px;background:white;padding:7px 11px;color:inherit;font:inherit}
+button:hover,select:hover{border-color:var(--green)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #db8b38;outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:white}
+button:disabled{opacity:.48;cursor:auto}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.tabs button{display:grid;grid-template-columns:auto 1fr;gap:0 12px;text-align:left;padding:11px 15px;align-items:center}
+.tabs b{font-size:17px}.tabs small{color:inherit;opacity:.92;text-align:right}
+.tabs em{font-style:normal;grid-column:1/-1;font-size:12px;opacity:.85}
+#site{display:block;min-width:min(290px,100%);font-weight:650}
+main,.budget{display:grid;grid-template-columns:minmax(0,1.38fr) minmax(0,1fr);gap:14px}
+main{margin:14px 0}
+section{background:white;border-radius:12px;padding:16px 18px;border:1px solid var(--line);min-width:0}
+#map{display:block;width:100%;height:clamp(245px,29vw,387px);margin:10px 0;background:#f1f6f5;border-radius:8px}
+#status{font-weight:700;display:inline-block;font-size:13px;padding:4px 10px;border-radius:6px}
+.ok{color:var(--green);background:var(--light)}
+.warn{color:var(--rust);background:var(--fade)}
+.muted{background:#edf2f3;color:var(--tone)}
+.key{justify-content:flex-start;font-size:12px;color:var(--tone)}
+.key span{display:inline-flex;gap:6px;align-items:center}
+.ink{width:20px;height:0;border-top:3px solid var(--green)}.ghost{width:22px;border-top:2px dashed #819b9f}
+.circle{background:#d4772d;border-radius:50%;width:10px;height:10px}
+input[type=range]{width:100%;margin:9px 0 1px;accent-color:var(--green);cursor:pointer}
+.row{justify-content:flex-start;gap:6px}
+.row button,.bar button{font-size:13px;padding:5px 9px}
+.timeline{padding-top:12px}
+label strong{font-size:15px;color:var(--ink)}
+.tag{padding:3px 8px;border-radius:5px;background:#eef4f2;color:#3e5b60;font-size:12px}
+#summary{margin:12px 0 11px;border-radius:8px;padding:11px 13px;min-height:74px}
+#summary b{display:block;margin-bottom:3px}
+#summary span{font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stat{min-width:0;border-top:1px solid var(--line);padding:9px 0}
+.stat span,.stat strong{display:block;overflow-wrap:anywhere}
+.stat span{color:var(--tone);font-size:12px}.stat strong{font-size:clamp(16px,1.45vw,21px);margin-top:3px}
+#stops{margin:9px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#stops button,#stops .absent{padding:6px;border:1px solid var(--line);border-radius:8px;text-align:left;font-size:13px;min-width:0}
+#stops button:hover{border-color:var(--green)}
+#stops img,#stops .placeholder{width:100%;display:block;margin:0 0 4px;aspect-ratio:16/9;object-fit:cover;border-radius:4px}
+#stops .placeholder{display:grid;place-items:center;color:#62777c;background:#edf2f3}
+#stops small{display:block;font-size:12px}
+#goto{margin:14px 0}
+#goto button{font-size:13px}
+#timing{margin-bottom:12px}
+.budget{grid-template-columns:minmax(235px,.75fr) minmax(0,1.6fr);gap:22px}
+aside{min-width:0}
+#kind{font-size:13px}
+#controls label{display:block;margin-top:11px}
+#counts{margin:7px 0}
+#counts .stat{padding:5px 0 0}
+#phases{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:3px;align-items:stretch}
+#phases button{padding:3px 1px 1px;font-size:12px;border-radius:5px;min-width:0;border:1px solid transparent}
+#phases button:not([aria-pressed=true]){background:#f0f5f3}
+#phases button:hover{border-color:var(--green)}
+#phases span{display:flex;height:55px;align-items:flex-end;justify-content:center}
+#phases i{display:block;width:60%;background:#cf6b49;border-radius:3px 3px 0 0}
+#phases i.clear{background:#2b967b}
+#phases button[aria-pressed=true] i.clear{background:#6ad2ae}
+#phaseNote{margin:7px 0 4px}
+#modeNote{margin-top:6px}
+footer{margin-top:13px}
+[hidden]{display:none!important}
+@media(max-width:940px){main{grid-template-columns:1fr}#map{height:clamp(210px,52vw,390px)}.tabs button{display:block;padding:10px}.tabs small,.tabs em{display:block;text-align:left}.tabs b{font-size:15px}.budget{grid-template-columns:minmax(0,1fr)}#stops img,#stops .placeholder{max-height:106px;object-fit:contain;background:#edf2f3}}
+@media(max-width:570px){body{padding:11px}section{padding:12px}.tabs{gap:5px}.tabs button{padding:7px;align-self:stretch}.tabs b{font-size:14px}.tabs small{font-size:12px}.tabs em{display:none}.tag{font-size:11px}header{margin:10px 0}.brand{font-size:11px}.stats{gap:6px}.stat strong{font-size:16px}.bar h2{font-size:16px}#phases{grid-template-columns:repeat(10,minmax(0,1fr))}#phases span{height:32px}#stops small{font-size:11px}#site{width:100%}header>div{width:100%}#map{height:auto;min-height:154px}#stops .placeholder{font-size:11px}.budget{gap:9px}}
+.tight{display:none}.tabs small span{margin-left:10px}
+@media(max-width:570px){.wide{display:none}.tight{display:inline}.tabs small span{display:block;margin-left:0}.tabs button{padding:8px 5px}.tabs b{font-size:13px}.brand #overall{display:none}.tabs small{margin-top:3px}.stats .stat strong{font-size:clamp(13px,4vw,16px)}.stats .stat span{font-size:11px}}
+</style>
+</head>
+<body>
+<div class="brand"><span>ROBODOG　/　P30W</span><span id="overall"></span><span>离线仿真 · 32 张图 · 70 次</span></div>
+<header>
+<div><h1>巡检地图与双摄时序</h1><p class="hint">切换双摄时序，查看同一环境的仿真轨迹、签收和停车位置。</p></div>
+<div><label for="site">选择环境</label><select id="site"></select></div>
+</header>
+<nav class="tabs" aria-label="仿真时序组">
+<button data-id="rx20"><b><span class="wide">20 ms · </span>基准<span class="tight"> 0 ms</span></b><small></small><em>从前摄标时起算，控制相位 0 ms</em></button>
+<button data-id="rx20p14"><b><span class="wide">20 ms · </span>偏移<span class="tight"> 14 ms</span></b><small></small><em>同样收齐耗时，控制相位 14 ms</em></button>
+<button data-id="zeroDQ"><b>零出队等待</b><small></small><em>保留估算传输耗时，仅测 6 张图</em></button>
+</nav>
+<main>
+<section>
+<div class="bar"><h2 id="title"></h2><span id="status" role="status"></span></div>
+<svg id="map" role="img" aria-label="巡检房间、障碍物、站点及机身轨迹"></svg>
+<div class="key"><span><i class="ink"></i>当前进度</span><span><i class="ghost"></i>基准全程</span><span><i class="circle"></i>机身中心</span><span>① 至 ③ 巡检点</span></div>
+<div class="timeline" id="timeline">
+<div class="bar"><label for="clock" id="position"></label><div class="row"><button id="start">起点</button><button id="cross">横穿停车</button><button id="mark">定位超时</button><button id="finish">终点</button></div></div>
+<input type="range" min="0" max="1" step="1" value="1" id="clock" aria-label="巡检进度">
+</div>
+</section>
+<section>
+<div class="bar"><h2>本次终态</h2><span class="tag" id="mode"></span></div>
+<div id="summary"></div>
+<div id="scores" class="stats"></div>
+<div id="goto" class="row" hidden></div>
+<div class="bar"><h3>站点签收</h3><small>点选照片定位事件</small></div>
+<div id="stops"></div>
+<p class="hint" id="evidence"></p><div class="row"><button id="pending" hidden style="margin-top:9px">查看已拍未签的试次</button></div>
+</section>
+</main>
+<section>
+<div class="bar" id="timing"><h2>5,293 次相邻交接的时间预算</h2><button id="restore">恢复上方条件</button></div>
+<div class="budget">
+<aside id="controls">
+<div class="bar"><label for="kind">整对收齐条件</label><select id="kind"><option value="fixed">前摄起固定耗时</option><option value="zeroDQ">零出队等待</option><option value="recorded">D 场原估算</option></select></div>
+<label for="rx">前摄标时至两路收齐　<strong id="duration"></strong></label>
+<input id="rx" type="range" min="10" max="40" step="1" value="20">
+<label for="phase">相对 20 ms 控制节拍的偏移　<strong id="offset"></strong></label>
+<input id="phase" type="range" min="0" max="19" step="1" value="0">
+</aside>
+<aside>
+<div id="counts" class="stats"></div>
+<div class="bar"><h3>各相位超时次数</h3><small>绿色为零次，橙色柱高按本组最大值缩放</small></div>
+<div id="phases" aria-label="相位毫秒数，点选查看"></div>
+<p id="phaseNote" class="hint"></p>
+</aside>
+</div>
+<p id="modeNote" class="hint">上方每个控制拍预留下一拍的 20 ms，所以当前图龄超过 230 ms 就会锁止。下方按下一对可用时刻计算上一对图龄，超过 250 ms 记为超时。滑条只重算 D 场第 7 至 5300 对的时间，不改变上方仿真结果。</p>
+</section>
+<footer>三组都使用历史工作站回放的收齐至判定历时。20 ms 是包含采集与传输的假设，零等待也未经实机验证。图中巡检与双摄观察由本地仿真产生，调度模式均为脚本，无设备连接或在线控制。</footer>
+<script id="archive" type="application/json">__DATA__</script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id), A=JSON.parse(el('archive').textContent);
+const site=el('site'), slider=el('clock'), tabs=[...document.querySelectorAll('[data-id]')];
+el('overall').textContent=A.frames.toLocaleString('en-US')+' 帧 · '+A.receipts+' 次签收';
+const pending=Object.entries(A.items).flatMap(([s,it])=>Object.entries(it.runs).filter(([,r])=>r.pending).map(([a])=>({s,a})))[0];
+if(pending){
+ el('pending').textContent='查看 '+pending.s+' 已拍未签的照片';
+ el('pending').onclick=()=>{site.value=pending.s;arm=pending.a;load();reset();seek(run.pending.at)};
+}
+const armSites=Object.keys(A.items).filter(id=>A.items[id].runs.zeroDQ);
+let arm='rx20', run, planned;
+for(const [s,x] of Object.entries(A.items))site.add(new Option(s+'　'+x.room.label,s));
+for(const b of tabs){
+ const runs=Object.values(A.items).map(x=>x.runs[b.dataset.id]).filter(Boolean);
+ b.querySelector('small').textContent='返航 '+runs.filter(x=>+x.fields.complete).length+' / '+runs.length;
+ const q=document.createElement('span');q.textContent='通过 '+runs.filter(x=>+x.fields.qualified).length;b.querySelector('small').append(q);
+ b.onclick=()=>{arm=b.dataset.id;load();reset()};
+}
+const sec=v=>(+v/1000).toFixed(2)+' s', mm=v=>v===''?'—':(+v).toFixed(1)+' mm';
+function stat(where,list){
+ where.replaceChildren();
+ for(const [label,value] of list){
+  const p=document.createElement('div'),name=document.createElement('span'),n=document.createElement('strong');
+  p.className='stat';name.textContent=label;n.textContent=value;p.append(name,n);where.append(p);
+ }
+}
+function seek(t){
+ if(!run)return;
+ const i=run.path.findIndex(z=>z[0]>=t);slider.value=i<0?slider.max:i;draw();
+}
+function draw(){
+ if(!run)return;
+ const j=+slider.value,pos=run.path[j];
+ el('position').textContent=sec(pos[0])+' / '+sec(run.fields.end_ms);
+ el('line').setAttribute('points',planned.slice(0,j+1).join(' '));
+ el('dot').setAttribute('transform','translate('+planned[j]+')');
+}
+function load(){
+ const s=site.value,item=A.items[s],room=item.room,[w,h]=room.size;
+ run=item.runs[arm];
+ for(const b of tabs)b.setAttribute('aria-pressed',b.dataset.id===arm);
+ el('title').textContent=s+'　'+room.label;
+ const x=t=>+(40*t).toFixed(3),y=t=>x(h-t),project=p=>p.map(([,a,b])=>x(a/1000)+','+y(b/1000));
+ const base=project(item.runs.rx20.path),svg=el('map');
+ svg.setAttribute('viewBox','-5 -5 '+(x(w)+10)+' '+(x(h)+10));
+ const grid=Array.from({length:Math.floor(w)},(_,i)=>'M'+x(i+1)+' 0V'+x(h)).join('')+
+             Array.from({length:Math.floor(h)},(_,i)=>'M0 '+x(i+1)+'H'+x(w)).join('');
+ svg.innerHTML='<rect width="'+x(w)+'" height="'+x(h)+'" fill="#f6faf9" stroke="#779298" stroke-width="2"/>'+
+   '<path d="'+grid+'" stroke="#e0ebe8" fill="none"/>'+
+   room.boxes.map(([l,b,a,t])=>'<rect x="'+x(l)+'" y="'+y(t)+'" width="'+x(a-l)+'" height="'+x(t-b)+'" rx="2" fill="#acbfc1" stroke="#869da1"/>').join('')+
+   '<polyline points="'+base.join(' ')+'" fill="none" stroke="#859fa4" stroke-dasharray="6 6" stroke-width="3"/>'+
+   '<polyline id="line" fill="none" stroke="#007c67" stroke-width="4" stroke-linejoin="round"/>'+
+   room.points.map(([a,b],i)=>'<g transform="translate('+x(a)+' '+y(b)+')"><circle r="14" fill="'+(run&&run.visits[i]?'#123a45':'#647d85')+'" stroke="white" stroke-width="2"/><text fill="white" font-size="17" font-weight="700" text-anchor="middle" y="6">'+(i+1)+'</text></g>').join('')+
+   '<g transform="translate('+base[0]+')"><rect width="18" height="18" x="-9" y="-9" rx="3" stroke="#3d5157" stroke-width="2" fill="white"/><text y="-17" font-size="15" text-anchor="middle" font-weight="600" fill="#143b42">起点</text></g>'+
+   (run?'<g id="dot"><circle r="10" fill="#df7b35" stroke="white" stroke-width="3"/></g>':'');
+ const status=el('status'),summary=el('summary'),go=el('goto'),stops=el('stops');
+ el('pending').hidden=!pending||!!run?.pending||!run;
+ el('timeline').hidden=!run;go.hidden=!!run;
+ go.replaceChildren();stops.replaceChildren();el('scores').replaceChildren();
+ el('mode').textContent=(run||item.runs.rx20).fields.mode==='gpt'?'GPTAgent 脚本':'混合架构脚本';
+ if(!run){
+   status.textContent='未测试';status.className=summary.className='muted';
+   summary.textContent='此图没有零出队等待试次。灰色虚线仅作基准参考。可切换到以下 6 张已测试环境。';
+   for(const id of armSites){
+    const b=document.createElement('button');b.textContent=id;b.onclick=()=>{site.value=id;load()};go.append(b);
+   }
+   el('evidence').textContent='无本组轨迹或站点证据。';return;
+ }
+ const f=run.fields,done=+f.complete===1,passed=+f.qualified===1,visits=run.visits;
+ planned=project(run.path);slider.max=run.path.length-1;slider.value=slider.max;draw();
+ el('mark').hidden=done;el('mark').onclick=()=>seek(+f.fault_ms);
+ el('cross').onclick=()=>seek(+f.body_stop_ms);
+ status.textContent=done?(passed?'已返航 · 通过':'已返航 · 待复核'):'超时锁止';
+ status.className=summary.className=passed?'ok':'warn';
+ const message=done?(passed?'已签收三个巡检点，返回起点。':'已返回起点，仍有验收项待复核。'):
+    sec(f.fault_ms)+' 拒绝新指令，等待复核。';
+ const note=done?'返航误差 '+mm(f.home_mm)+'。横穿目标进入测试区域 '+(+f.peak_depth_mm).toFixed(1)+' mm。':
+    '第 '+f.late_seq+' 对未及时交接。'+(+f.zero_ms?'锁止后 '+f.zero_ms+' ms 指令归零。':'锁止后未见非零速度指令。')+
+    (+f.quiet_ms?f.quiet_ms+' ms 后机身活动低于阈值。':'机身活动保持在阈值以下。');
+ summary.replaceChildren();const lead=document.createElement('b'),foot=document.createElement('span');
+ lead.textContent=message;foot.textContent=note;summary.append(lead,foot);
+ stat(el('scores'),[['模拟时长',sec(f.end_ms)],['站点签收',visits.length+' / 3'],['控制拍图龄峰值',(+f.max_age_ms).toFixed(1)+' ms'],
+   ['横穿停车',sec(f.body_stop_ms)],['恢复巡检',sec(f.resume_ms)],done?['横穿间距',mm(f.gap_mm)]:['锁止后位移',mm(f.travel_mm)]]);
+ for(let i=0;i<3;i++){
+   const wait=run.pending?.station===i+1,v=wait?run.pending:visits[i],node=document.createElement(v?'button':'div');
+   if(v){
+    const img=new Image();img.alt='第 '+(i+1)+' 站仿真照片';img.src='data:image/png;base64,'+A.photos[v.photo];node.append(img);
+    node.onclick=()=>seek(wait?v.at:v.ack);node.title=wait?'已拍，等待签收 '+sec(v.at):'签收 '+sec(v.ack)+' · 偏差 '+mm(v.mm);
+   }else{node.className='absent';node.innerHTML='<span class="placeholder">未签收</span>'}
+   const text=document.createElement('small');text.textContent=wait?'已拍未签':v?mm(v.mm):'—';if(wait)node.className='warn';
+   node.append('站点 '+(i+1),text);stops.append(node);
+ }
+ el('evidence').textContent=run.pending?'末张照片已有画面，超时前未取得签收。点选可查看拍摄位置。':'照片下方为签收时的位置误差。轨迹每 0.2 秒取一点，另保留签收、锁止和终点。';
+}
+const phase=el('phase'),rx=el('rx'),kind=el('kind');
+function budget(){
+ const fixed=kind.value==='fixed',idx=+phase.value,T=20000000;
+ rx.disabled=!fixed;el('duration').textContent=fixed?rx.value+' ms':'逐对变化';
+ el('offset').textContent=idx+' ms';
+ const t=+rx.value*1000000,results=[];
+ for(let i=0;i<20;i++){
+   const offset=i*1000000;let worst=-1,miss=0,first='',peak=0;
+   for(let j=0;j<A.steps.length;j++){
+     const step=A.steps[j],ready=fixed?step[1]+t:step[kind.value==='zeroDQ'?2:3];
+     const age=Math.ceil((ready+offset)/T)*T-offset-step[0];
+     if(age>250000000){miss++;if(!first)first=j+8}
+     if(age>worst){worst=age;peak=j+8}
+   }
+   results.push({worst,miss,first,peak});
+ }
+ const scale=Math.max(1,...results.map(v=>v.miss)),n=results[idx],all=results.filter(v=>!v.miss).length;
+ const counts=el('counts');counts.dataset.gaps=n.miss;counts.dataset.worst=n.worst;counts.dataset.first=n.first;
+ stat(counts,[['超时交接',n.miss+' / 5293'],['最大交接图龄',(n.worst/1e6).toFixed(3)+' ms'],['无超时相位',all+' / 20']]);
+ const panel=el('phases');
+ if(!panel.childElementCount){
+   for(let i=0;i<20;i++){
+     const b=document.createElement('button');b.innerHTML='<span><i></i></span>'+i;
+     b.onclick=()=>{phase.value=i;budget()};panel.append(b);
+   }
+ }
+ results.forEach((v,i)=>{
+   const b=panel.children[i],bar=b.querySelector('i');b.dataset.gaps=v.miss;
+   b.title=i+' ms · 超时 '+v.miss+' 次';b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',i===idx);
+   bar.className=v.miss?'':'clear';bar.style.height=v.miss?Math.max(12,100*v.miss/scale)+'%':'4px';
+ });
+ el('phaseNote').textContent=(n.miss?'首次超时在第 '+n.first+' 对。':'本相位未超时。')+'第 '+n.peak+' 对交接图龄最高。'+(all===20?'全部相位均未超时。':'仍有 '+(20-all)+' 个相位存在超时。');
+}
+function reset(){
+ kind.value=arm==='zeroDQ'?'zeroDQ':'fixed';rx.value=20;phase.value=arm==='rx20p14'?14:0;budget();
+}
+el('start').onclick=()=>seek(0);el('finish').onclick=()=>seek(+run.fields.end_ms);
+el('restore').onclick=reset;site.onchange=load;slider.oninput=draw;
+kind.onchange=budget;rx.oninput=budget;phase.oninput=budget;load();reset();
+</script>
+</body></html>

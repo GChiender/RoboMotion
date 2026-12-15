@@ -1,0 +1,66 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>P30W · 巡检与步态复盘</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1180px;background:#eff3f2;color:#152f39;font:15px/1.55 system-ui,sans-serif;padding:2.3vw}h1{font-size:clamp(24px,4vw,36px);margin:4px 0 10px;letter-spacing:-.8px}h2{font-size:19px;margin:0 auto 0 0}b{color:#006d64}small{font-weight:bold;letter-spacing:1px;color:#006d64}p{margin:.5rem 0}.head,.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}section{border:1px solid #d6e1df;border-radius:14px;margin:18px 0;background:#fff;padding:clamp(12px,2vw,24px)}select{padding:8px 12px;border:1px solid #bdcfcd;border-radius:7px;background:#f7faf9;font:inherit;color:inherit;max-width:100%}aside{font-size:14px;flex:1;min-width:230px}svg{width:100%;display:block}#route{background:#f6f9fa;border-radius:8px;height:310px;min-width:0;flex:1.7}.row{margin-top:15px;gap:25px}input{width:100%;accent-color:#007f74}#curve{height:230px;margin-top:8px}.light{font-size:13px;color:#506671}.key{font-weight:600}.badge{background:#e2f3ef;padding:6px 12px;border-radius:5px;display:inline-block}dd{font-weight:600;margin:0}dt{color:#506671}dl{display:grid;grid-template-columns:1fr 1fr;gap:6px}#decision{padding-left:13px;border-left:3px solid #dab474}#points{margin:8px 0}#hint{color:#90500f;font-size:14px}@media(max-width:700px){body{padding:14px}.row{display:block}#route{height:245px}h2{width:100%}select{font-size:14px;padding:6px}#curve{height:185px}#elapsed{display:block}}
+</style>
+<header><small>P30W-C0-HW0D3　 /　离线实验 70</small><h1>巡检路线与横移步态</h1>
+<div id="sum"></div></header>
+<section><div class="head"><h2>巡检任务</h2><select aria-label="场地" id="site"></select><select aria-label="工况" id="arm"></select></div>
+<div class="row"><svg id="route" role="img" aria-label="巡检轨迹与场地平面"></svg><aside><div id="result"></div><dl id="metrics"></dl><div id="decision"></div></aside></div>
+<input id="seek" aria-label="路线时间" type="range" value="100" min="0" max="100">
+<div class="light"><b id="elapsed"></b>　方块为起点，数字为站点。虚线表示后续轨迹，红色表示临时封路。表格为整单结果。</div>
+</section>
+<section><div class="head"><h2>四髋对角分量 · 原始板时</h2><select aria-label="横移动作" id="clip"></select><select aria-label="预测方法" id="model"></select></div>
+<p id="points"></p><svg id="curve" role="img" aria-label="实测与仿真步态曲线"></svg>
+<div class="light"><b>━━ 实机</b>　<span class="key" style="color:#bd511b">━━ 仿真</span>　按左前 − 右前 − 左后 + 右后求和后除以四，单位 rad。上方误差按四轴原始值计算。</div>
+<p id="hint"></p></section>
+<p class="light">双摄时差来自 D 场 34 个不重叠窗口，按 20 ms 向上取整后作用于仿真读牌。时差未包含推理耗时。H 开头的 34 个新场地各测两项，其余 34 个图库场地各测六项，历史 C 场横移用于开发。本页无真机或外部服务接口。</p>
+<script>
+const data=DATA_HERE;
+const $=id=>document.getElementById(id),opt=(id,x)=>Object.entries(x).forEach(([v,k])=>$(id).add(new Option(k,v)))
+const names={normal:'正常',retry:'首帧迟到',lag:'持续迟到',blink:'短暂封路',reopen:'封路后恢复',late:'持续封路'}
+const methods={m00:'原时钟',state_age:'改关节时钟',imu_age:'改惯导时钟',both_age:'改两路时钟',m15:'诊断 · 实测反馈',teacher:'诊断 · 反馈与历史指令'}
+const outcome={complete:'三站完成并返航',stale:'等待后取消',returned:'提前返航',isolated:'路线隔离',off_target:'未到位',timeout:'超时'}
+const jobs=data.jobs
+opt('site',Object.fromEntries(jobs.map(j=>[j.site,j.site+' · '+j.label])))
+function choose(){
+ const old=$('arm').value
+ $('arm').replaceChildren()
+ const fresh=$('site').value.startsWith('H')
+ opt('arm',fresh?{normal:names.normal,lag:names.lag}:names)
+ if([ ...$('arm').options ].some(t=>t.value===old))$('arm').value=old
+}
+choose();opt('clip',Object.fromEntries(Object.keys(data.waves).map(x=>[x,x])));opt('model',methods)
+$('clip').value='右横移_001';$('arm').value='normal'
+$('sum').textContent=Object.keys(data.maps).length+' 个场地　/　'+jobs.length+' 个工单　/　'+jobs.filter(r=>r.outcome==='complete').length+' 次三站完成　/　'+jobs.filter(r=>+r.contact).length+' 次碰撞'
+function draw(){
+const j=jobs.find(j=>j.site===$('site').value&&j.arm===$('arm').value),m=data.maps[j.site], [w,h]=m.size
+const idx=+$('seek').value/100*j.elapsed_ms, pt=j.path.findLastIndex(p=>p[0]<=idx),[ms,x,y,v]=j.path[pt],s=$('route')
+s.setAttribute('viewBox',[-.4,-.4,w+.8,h+.8].join(' '))
+const rect=([a,b,c,d],color)=>'<rect x="'+a+'" y="'+(h-d)+'" width="'+(c-a)+'" height="'+(d-b)+'" fill="'+color+'"/>'
+const line=(path,style)=>'<polyline fill="none" '+style+' points="'+path.map(p=>[p[1],h-p[2]].join(',')).join(' ')+'"/>'
+s.innerHTML='<rect width="'+w+'" height="'+h+'" fill="white" stroke="#90a4ac" stroke-width=".06"/>'+m.boxes.map(r=>rect(r,'#b1c2cb')).join('')+
+(v===1?m[j.mode==='reopen'?'reopen':'late'].map(r=>rect(r,'#c62428')).join(''):'')+
+line(j.path.slice(pt),'stroke="#6e838b" stroke-width=".05" stroke-dasharray=".15 .15"')+line(j.path.slice(0,pt+1),'stroke="#00766d" stroke-width=".07"')+
+m.points.map(([a,b],i)=>'<circle cx="'+a+'" cy="'+(h-b)+'" r=".27" fill="#193e51"/><text x="'+a+'" y="'+(h-b+.12)+'" font-size=".37" fill="white" text-anchor="middle">'+(i+1)+'</text>').join('')+
+rect([m.start[0]-.2,m.start[1]-.2,m.start[0]+.2,m.start[1]+.2],'#00a99c')+'<circle cx="'+x+'" cy="'+(h-y)+'" fill="#f2933b" stroke="#9e430f" stroke-width=".04" r=".15"/>'
+$('elapsed').textContent=(ms/1000).toFixed(1)+' / '+(j.elapsed_ms/1000).toFixed(1)+' s'
+$('result').innerHTML='<b class="badge">'+(outcome[j.outcome]||j.outcome)+'</b>　'+(+j.verified?'符合预期':'需复查')
+$('metrics').innerHTML=Object.entries({'类型':j.family,'已巡站点':j.order||'无','时差档位':j.delay_ms+' ms','首站过期帧':j.expired,'路径长度':(+j.length).toFixed(2)+' m','间距下界':(+j.lower_m).toFixed(3)+' m'}).map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')
+$('decision').innerHTML=j.reviews.map(([t,a,b])=>(t/1000).toFixed(1)+' s　'+({go:'通行',hold:'等待',replan:'重规划'})[a]+' · '+({matched:'一致',incomplete:'有效帧不足',revision:'地图变化',expired:'过期'})[b]).join('<br>')
+}
+function chart(){
+const c=$('clip').value,k=$('model').value,r=data.stats.find(r=>r.clip===c&&r.arm===k),p=data.waves[c][k]
+const s=$('curve'),w=s.clientWidth,h=s.clientHeight,x=t=>45+t/p.at(-1)[0]*(w-55),a=Math.ceil(Math.max(...p.flatMap(v=>v.slice(1).map(Math.abs)))*20)/20,y=u=>h/2-6-u/a*(h-42)/2
+s.setAttribute('viewBox','0 0 '+w+' '+h)
+const label=(l,b,t)=>'<text fill="#566b75" font-size="12" x="'+l+'" y="'+b+'">'+t+'</text>'
+s.innerHTML=[-a,0,a].map(v=>label(0,y(v)+4,v.toFixed(2))+'<path d="M45 '+y(v)+' H'+(w-8)+'" stroke="#ccdadb"/>').join('')+
+Array.from({length:1+Math.floor(p.at(-1)[0]/1000)},(_,i)=>label(x(i*1000)-5,h-3,i+'s')).join('')+
+['#00796f','#cc5e23'].map((color,i)=>'<polyline fill="none" stroke="'+color+'" stroke-width="1.9" points="'+p.map(v=>x(v[0])+','+y(v[i+1])).join(' ')+'"/>').join('')
+$('points').textContent='四髋 RMSE '+(+r.hip).toFixed(4)+' rad　·　轮速 '+(+r.wheel).toFixed(3)+' rad/s　·　陀螺 '+(+r.gyro).toFixed(3)+' rad/s'
+$('hint').textContent=+r.free?'仅以实测初态和速度指令驱动，未按误差移动时间轴。':'诊断注入了历史实测包，不能用于评定自主预测精度。'+(+r.low_or_tilt?' 仿真高度或倾斜超出筛查范围。':'')
+}
+$('site').oninput=()=>{choose();draw()};for(let id of ['arm','seek'])$(id).oninput=draw
+for(let id of ['clip','model'])$(id).oninput=chart
+window.onresize=chart;draw();chart()
+</script></html>

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>P30W · 姿态复核</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f1;color:#162d35;font:16px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1040px;margin:auto;padding:32px 22px}
+header,.row,.metrics,nav{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+header{font:600 13px ui-monospace,monospace;letter-spacing:1px;color:#176963;border-bottom:1px solid #bdd0ca;padding-bottom:14px}
+h1{font-size:clamp(24px,4vw,35px);margin:20px 0 0;letter-spacing:-1px}
+p,small{color:#526268}p{margin:7px 0 18px}small{font-size:14px}
+section{background:white;padding:24px;border-radius:14px;margin:14px 0}
+button,select{cursor:pointer;border:1px solid #b8c9c5;border-radius:6px;font:inherit;color:inherit;background:white;padding:6px 12px}
+button:hover{background:#e3f3ef}button:focus-visible,select:focus-visible{outline:3px solid #e29b51}
+nav{justify-content:flex-start;margin:14px 0}nav button[aria-pressed=true]{background:#155a56;color:white;border-color:#155a56}
+nav button{flex:1;min-width:118px}nav b{display:block;font-size:12px;font-weight:400}
+h2{margin:0;font-size:19px}.metrics{padding:20px 0 4px;border-top:1px solid #e4eae9;margin-top:22px}.metrics span{display:block;font-size:14px;color:#586b70}
+strong{font-size:26px;font-weight:620}#bars{display:grid;gap:8px;margin:22px 0}
+.bar{display:grid;grid-template-columns:122px auto 76px;align-items:center;border:0;width:100%;text-align:left;padding:5px 0}
+.bar>div{background:#eff4f3;position:relative;height:18px}
+.bar>div:after{position:absolute;content:'';left:15%;width:1px;height:26px;top:-4px;border-left:1px dashed #9d4813}
+.bar i{display:block;height:100%}.bar em{font-style:normal;text-align:right}
+.bar[aria-current=true]{font-weight:700;background:#edf5f2}.warm{color:#a2491b}
+#note{margin:0;font-size:14px}footer{font-size:14px;color:#54696d;padding:0 6px}
+@media(max-width:560px){main{padding:18px 10px}section{padding:15px}.bar{grid-template-columns:96px auto 64px;font-size:14px}nav button{min-width:42%}.metrics div{min-width:44%}strong{font-size:22px}}
+</style>
+<main>
+<header><span>P30W-C0-HW0D3　 /　 SR9</span><span>离线复核　·　4 秒窗口</span></header>
+<h1>指令一致时，机身倾角还会偏多少？</h1>
+<p>切换策略读取的反馈来源，查看模拟机身与实测重力方向的最大夹角。所有组合都让模拟机身独立运动。</p>
+<section>
+<div class="row"><h2>选择反馈来源</h2><label>起点　<select id="clip"><option>D9</option><option>D7</option><option value="C184修正">C184 修正时序</option><option value="C184">C184 原时序</option></select></label></div>
+<nav id="inputs" aria-label="反馈通道"></nav>
+<div class="row"><small id="count"></small><div><button id="sim">全用仿真</button> <button id="record">全用实测</button></div></div>
+<div class="metrics" aria-live="polite">
+<div><span>倾角偏差峰值</span><strong id="peak"></strong></div><div><span>首次超过 15°</span><strong id="cross"></strong></div>
+<div><span>前 400 ms 峰值</span><strong id="early"></strong></div><div><span>MIT 更新命中</span><strong id="matches"></strong></div>
+</div></section>
+<section><div class="row"><h2>同一起点的对照</h2><small>点击任一行加载组合</small></div>
+<div id="bars"></div><p id="note"></p></section>
+<footer>虚线标出 15° 失配界线，条形刻度从 0° 至 100°。越线后只用来定位偏离。命中要求全部 16 轴的六个 MIT 字段同时满足容差。D7 与 D9 同场，C184 两种时序取自同一个起点。数据仅供开发，未独立验证。</footer>
+</main><script>
+const data=%%DATA%%, $=id=>document.getElementById(id)
+let mask=63
+const names=['陀螺','重力方向','腿位置','腿速度','轮轴','上次 MIT']
+function render(next){
+ mask=next
+ const set=data[$('clip').value], [peak,t,hit,n,early]=set[mask]
+ $('inputs').replaceChildren()
+ names.forEach((label,i)=>{
+ const b=document.createElement('button'),v=!!(mask&(1<<i))
+ b.innerHTML=label+'<b>'+(v?'实测':'仿真')+'</b>';b.setAttribute('aria-pressed',String(v))
+ b.onclick=()=>{render(mask^(1<<i));$('inputs').children[i].focus()};$('inputs').append(b)
+ })
+ $('count').textContent='实测输入 '+mask.toString(2).replaceAll('0','').length+' / 6　·　组合 '+mask
+ $('peak').textContent=peak.toFixed(2)+'°';$('peak').className=t?'warm':''
+ $('cross').textContent=t?t.toFixed(3)+' s':'窗内未超出'
+ $('early').textContent=early.toFixed(2)+'°';$('matches').textContent=hit+' / '+n
+ const rows=[[0,'自主闭环'],[59,'仿真腿位¹'],[61,'仿真重力¹'],[63,'全实测输入']]
+ if(!rows.some(r=>r[0]===mask)) rows.push([mask,'当前组合'])
+ $('bars').replaceChildren()
+ rows.forEach(([k,label])=>{
+ const b=document.createElement('button'),x=set[k][0]
+ b.innerHTML='<span>'+label+'</span><div><i style="background:'+(x>15?'#c2622d':'#1a7a72')+';width:'+Math.min(100,x)+'%"></i></div><em>'+x.toFixed(2)+'°</em>'
+ b.className='bar';b.setAttribute('aria-current',String(k===mask))
+ b.onclick=()=>render(k);$('bars').append(b)
+ })
+ $('note').textContent='¹ 仅这一项沿用仿真，其余五项用实测。本组 64 种组合中有 '+Object.values(set).filter(v=>v[1]>0).length+' 种在 4 秒内偏差超过 15°。'
+}
+$('sim').onclick=()=>render(0);$('record').onclick=()=>render(63);$('clip').onchange=()=>render(mask);render(63)
+</script></html>

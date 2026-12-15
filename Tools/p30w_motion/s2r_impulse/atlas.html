@@ -1,0 +1,63 @@
+<!DOCTYPE html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>P30W · 三站巡检复核</title><style>
+*{box-sizing:border-box}body{margin:0;color:#122e35;background:#f5f6f4;font:15px/1.55 system-ui,sans-serif;letter-spacing:.01em}main,header{max-width:1220px;padding:20px 30px;margin:auto}header,.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{border-bottom:1px solid #cbd6d5}b,output{font-variant-numeric:tabular-nums}small,.quiet{font-size:13px;color:#4b666d}h1{font-size:clamp(23px,3vw,32px);margin:0}h2{font-size:19px;margin:0 0 12px}p{margin:8px 0}button,select{cursor:pointer;border:1px solid #c6d6d3;color:inherit;background:white;border-radius:7px;padding:7px 11px;font:inherit}button:hover,select:hover{border-color:#138471}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #de9325}section{display:grid;grid-template-columns:1.78fr 1fr;gap:19px;margin:17px 0}article,aside{background:white;border:1px solid #d5dedd;border-radius:14px;min-width:0;padding:19px}article{padding:15px}#map{background:#102e38;border-radius:9px;display:block;width:100%;height:clamp(290px,35vw,430px)}.num{background:#dcefe9;color:#075441;padding:4px 11px;border-radius:16px;font-weight:650}.warn{background:#ffebd0;color:#8e4906}.filter{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:14px 0}.filter select{max-width:100%}.track{display:flex;gap:14px;align-items:center;margin-top:10px}input{flex:1;min-width:0;accent-color:#007564}output{font:14px monospace}#photos button{display:flex;width:100%;text-align:left;align-items:center;margin:9px 0;padding:8px;gap:13px}#photos button.active{border:2px solid #007764;padding:7px;background:#edf8f3}#photos img{width:42%;max-width:140px;height:auto;border-radius:3px}#photos span{font-size:13px;line-height:1.76}#photos b{font-size:15px}#alert{padding:11px 15px;margin-top:9px;border-radius:7px}#list{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;padding-top:6px}#list button{font:14px/1.45 monospace;min-width:0;padding:6px}#list button[aria-pressed=true]{background:#123640;color:white}#caption{font-size:14px}#legend{margin-top:9px}#legend strong{color:#007961}.label{font:12px/1.5 monospace;letter-spacing:.14em;color:#0c6a61}footer{border-top:1px solid #cbd6d5;padding:12px 0;margin-top:16px}a{color:#086153} @media(max-width:830px){main,header{padding:14px}section{grid-template-columns:1fr}#list{grid-template-columns:repeat(4,1fr)}article,aside{padding:12px}.track{gap:7px}#map{height:auto}#photos img{max-width:165px}}
+#compare{margin:14px 0}#matrix{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr));font-size:14px}#matrix figure{margin:0;padding:7px;background:#e6eeeb;border-radius:6px}#matrix img{display:block;width:100%;height:auto;image-rendering:pixelated;border-radius:3px}#matrix b{color:#104b41}#matrix .unknown{background:#ffe5c5}#matrix figcaption{padding:4px}#compare h2{margin:0} @media(max-width:620px){#matrix{gap:4px;font-size:12px}#matrix figure{padding:2px}}
+</style><header><b>P30W-C0-HW0D3　/　巡检实验室</b><small>离线仿真　·　无设备连接</small></header>
+<main><div class="bar"><div><div class="label">MUJOCO　 /　 K601 – K632</div><h1>32 张地图，逐站复核</h1></div><b>31 张三组通过　·　1 张待复核</b></div>
+<p class="quiet">地图显示轮轴额外延迟 4 ms 的实算轨迹。每个工单都核对原时序、4 ms 和 5.5 ms 三组结果。</p>
+<div class="filter"><button id="prev" aria-label="上一张">←</button><select aria-label="选择巡检地图" id="room"></select><button id="next" aria-label="下一张">→</button><span class="num" id="status"></span><small id="branch"></small></div>
+<section><article><svg id="map" role="img" aria-label="4 ms 组实算巡检轨迹"></svg>
+<div class="track"><button id="full">全程</button><input id="clock" type="range" min="0" step="1" aria-label="查看时刻"><output id="stamp"></output></div>
+<div class="quiet" id="legend"><strong>绿色为已走轨迹</strong>　白色圆点为机身　金色为站点　方框为起点</div><div id="caption"></div></article>
+<aside><div class="bar"><h2>三站合成照片</h2><small>点击跳到拍照时刻</small></div><div id="photos"></div><p class="quiet" id="home"></p></aside></section>
+<div id="alert" aria-live="polite"></div>
+<article id="compare" hidden><h2>三次未判定时的前摄画面</h2><p class="quiet">每列对应同一时刻，每行对应一种时延。右侧 12 列像素中有至少 10 列在六个采样位置变化较小，画面就会进入复核。角度表示与原时序的机身姿态差。</p><div id="matrix"></div>
+<p>三组指令从 17.2 秒开始不同。改变时延后拍到的画面也不同，不能据此解除复核。</p></article>
+<h2 style="margin-top:22px">工单目录</h2><div id="list"></div>
+<footer class="quiet">每 0.5 秒显示一次实算位置，另含拍照和终点。图中单位为米。照片与接点均为仿真数据。提案来自固定离线脚本，尚未验证在线模型或实机。<p><a href="驱动分离.html">查看实录双摄与陀螺对照</a>　<a href="驱动分离.md">核对校准与误差</a></p></footer></main>
+<script>
+const data=@@PAYLOAD@@;
+const el=s=>document.getElementById(s),room=el('room'),slider=el('clock'),list=el('list');
+let idx=9,item,points,project;
+const show=(k)=>{
+ idx=(k+data.length)%data.length;item=data[idx];room.value=idx;const bad=item.state!=='COMPLETED';
+ [...list.children].forEach((b,j)=>b.setAttribute('aria-pressed',idx===j));
+ el('branch').textContent=item.mode==='gpt'?'GPTAgent · 离线提案':'混合架构 · 离线提案';
+ el('status').className=bad?'num warn':'num';el('status').textContent=bad?'待复核':'三组通过';
+ el('alert').className=bad?'warn':'quiet';
+ el('alert').textContent=bad?'K610 暂停下一单。原时序出现 3 张未知画面，其余两组均为 0 张。三组均返航，视角已经不同。':'三组均完成三站签收、返航及图像复核，未出现未知帧。';
+ el('home').textContent='返航位置偏差　原时序 '+item.home[0]+' mm，4 ms 组 '+item.home[1]+' mm，5.5 ms 组 '+item.home[2]+' mm。';
+ el('compare').hidden=!bad;
+ const panel=el('matrix'); panel.replaceChildren();
+ for(const run of item.review)for(const e of run.events){
+   const f=document.createElement('figure'),src=run.lag_ms===0?'原时序':run.lag_ms+' ms';
+   if(e.vote===2)f.className='unknown';
+   f.innerHTML='<figcaption><b>'+src+'</b> · '+(e.ms/1000).toFixed(1)+' s</figcaption><img alt="'+src+' 前摄 '+e.ms+' 毫秒" src="data:image/png;base64,'+e.image+'"><figcaption>'+e.six_r+'/12 列 · '+(e.vote===2?'待复核':'通过')+'<br>姿态差 '+e.angle_diff_deg.toFixed(2)+'°</figcaption>';
+   panel.append(f);
+ }
+ const [w,h]=item.area,s=Math.min(684/w,396/h),dx=(720-s*w)/2,dy=(432-s*h)/2;project=(x,y)=>[dx+s*x,432-dy-s*y];
+ el('caption').textContent=w+' × '+h+' m　·　'+item.boxes.length+' 个障碍物　·　'+item.challenge;
+ points=item.path.map(([,x,y])=>project(x/1000,y/1000).map(n=>n.toFixed(2)).join(','));
+ const map=el('map');map.setAttribute('viewBox','0 0 720 432');
+ map.innerHTML='<defs><pattern id="grid" x="'+dx+'" y="'+(432-dy)+'" width="'+s+'" height="'+s+'" patternUnits="userSpaceOnUse"><path d="M '+s+' 0 H 0 V '+s+'" stroke="#34515b" fill="none" stroke-width="1"/></pattern></defs><rect x="'+dx+'" y="'+dy+'" width="'+(w*s)+'" height="'+(h*s)+'" fill="url(#grid)" stroke="#68909b"/>'+
+ item.boxes.map(([x,y,X,Y])=>'<rect x="'+project(x,Y)[0]+'" y="'+project(x,Y)[1]+'" width="'+((X-x)*s)+'" height="'+((Y-y)*s)+'" fill="#466675" stroke="#91aebb" rx="3"/>').join('')+
+ '<polyline fill="none" stroke="#759eaa" stroke-dasharray="5 5" stroke-width="2" points="'+points.join(' ')+'"/><polyline id="line" fill="none" stroke="#58efb8" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.6"/><rect transform="translate('+points[0]+')" x="-12" y="-12" width="24" height="24" stroke="#fff" stroke-width="2" fill="none"/>'+
+ item.points.map(([x,y],j)=>'<g transform="translate('+project(x,y)+')"><circle r="14" fill="#ffce76" stroke="#102e38" stroke-width="2"/><text y="5" text-anchor="middle" fill="#102e38" font-size="15" font-weight="bold">'+(j+1)+'</text></g>').join('')+
+ '<circle id="here" r="6" fill="white" stroke="#138b73" stroke-width="2"/>';
+ el('photos').replaceChildren();
+ item.stops.forEach((p,j)=>{const b=document.createElement('button');
+ b.innerHTML='<img alt="站点 '+(j+1)+' 的合成照片" src="data:image/png;base64,'+p.image+'"><span><b>0'+(j+1)+'　'+p.when.toFixed(2)+' s</b><br>位置偏差 '+p.pos+' mm<br>签收漂移 '+p.drift+' mm</span>';
+ b.onclick=()=>seek(item.path.findIndex(a=>a[0]===Math.round(p.when*1000)));el('photos').append(b);});
+ slider.max=item.path.length-1;seek(+slider.max)
+};
+function seek(i){
+ slider.value=i;const t=item.path[i][0];
+ el('line').setAttribute('points',points.slice(0,i+1).join(' '));el('here').setAttribute('transform','translate('+points[i]+')');
+ el('stamp').textContent=(t/1000).toFixed(2)+' s';
+ [...el('photos').children].forEach((b,j)=>b.classList.toggle('active',Math.round(item.stops[j].when*1000)===t));
+}
+data.forEach((v,i)=>{room.add(new Option(v.site+'　'+v.title,i));const b=document.createElement('button');b.textContent=v.site;b.onclick=()=>show(i);if(v.state==='REVIEW')b.className='warn';list.append(b)});
+room.onchange=()=>show(+room.value);slider.oninput=()=>seek(+slider.value);el('full').onclick=()=>seek(+slider.max);
+el('prev').onclick=()=>show(idx-1);el('next').onclick=()=>show(idx+1);show(idx);
+</script></html>

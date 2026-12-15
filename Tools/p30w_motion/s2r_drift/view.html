@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>P30W · 巡检暂停后的滑移</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f7;color:#172d3b;font:16px/1.58 "Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1110px;padding:36px 30px;margin:auto}header,.row,.nav,.leg,.seek{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header,.row{justify-content:space-between}header{font:bold 13px/1.5 system-ui;color:#11675c;letter-spacing:1.2px}
+header span{background:#dceee9;padding:4px 10px;border-radius:4px}h1{font-size:clamp(24px,3vw,36px);margin:20px 0 2px;letter-spacing:.02em}
+p{margin:6px 0 18px;color:#4b6270}select,button{color:#193344;background:white;border:1px solid #afc5c9;font:inherit;padding:6px 12px;border-radius:7px;cursor:pointer}
+label{display:grid;gap:3px;font-size:13px;color:#4a6375}label select{font-size:15px}label:first-child{flex:1}
+.panel{margin:20px 0 14px;background:white;border:1px solid #dae3e6;border-radius:14px;padding:20px 26px}
+h2{font-size:19px;margin:0}small,.leg,footer{font-size:14px;color:#516774}.leg span:before{content:"";display:inline-block;vertical-align:middle;width:18px;height:3px;background:var(--c);margin-right:6px}
+b{color:#047469}svg{display:block;width:100%;height:auto;overflow:visible;margin:16px auto 4px}svg text{font:14px system-ui;fill:#496370}
+.seek{gap:12px}input{accent-color:#254d70;flex:1;min-width:70px}output{font-family:monospace;font-weight:700;font-size:16px;width:84px}button{font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:18px 0 10px}
+.stats div{padding-left:15px;border-left:2px solid #d1dfe3}.stats strong{display:block;font-size:21px}
+#verdict{margin:20px 0 0;background:#e8f4ef;border-radius:8px;padding:12px 16px;color:#17584b}
+#verdict.bad{background:#fbebe6;color:#923f2c}.bad{color:#ac4226}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:15px}th,td{border-bottom:1px solid #dce5e9;padding:10px 8px}
+th{font-weight:400;font-size:13px;color:#4d6676}tr.selected{background:#e5f3f0}td button{padding:3px 12px}footer{margin-top:14px}footer p{margin:6px 0}
+@media(max-width:680px){main{padding:18px 12px}.panel{padding:15px 10px}.row,.nav,.leg{gap:8px}.stats{grid-template-columns:1fr 1fr}.stats strong{font-size:18px}
+label:first-child{flex-basis:100%}select{min-width:0;max-width:100%;padding:6px}.leg,td,th,td button{font-size:12px}th,td,td button{padding:5px 3px}svg text{font-size:12px}.seek{gap:2px}.seek button{padding:5px 7px}output{width:72px}label{min-width:0}}
+</style>
+<main>
+<header>P30W　/　巡检仿真　·　位置冻结 <span>仅离线研究</span></header>
+<h1>停车后，车身还在滑吗？</h1>
+<p>模拟定位一直报原位。对照车身实际位移和调度决定，查看哪一版会在坡面滑移后误起步。</p>
+<div class="nav">
+<label>场地<select id="site"></select></label>
+<label>动力学<select id="model"><option value="sr9">SR9</option><option value="fit1">fit1</option></select></label>
+<label>低摩擦时段<select id="kind"></select></label>
+<label>检查方法<select id="group"></select></label>
+</div>
+<section class="panel">
+<div class="row"><h2 id="title"></h2><div class="leg"><span style="--c:#235888">仿真位移</span><span style="--c:#029886">上报位移</span><span style="--c:#b26d2d">80 mm 参考线</span></div></div>
+<svg id="graph" role="img" aria-label="从摩擦变化起，仿真和上报位置相对起点的平面位移"></svg>
+<div class="seek"><output id="clock"></output><input type="range" id="scrub" min="0" step="20" aria-label="摩擦变化后时间"><button id="action">看决定</button><button id="peak">看峰值</button></div>
+<div class="stats">
+<div><small>光标处位移</small><strong id="actual"></strong></div>
+<div><small>光标处上报值</small><strong id="report"></strong></div>
+<div><small>首次超过 80 mm</small><strong id="cross"></strong></div>
+<div><small>全段最大位移</small><strong id="maximum"></strong></div>
+</div>
+<div id="verdict" aria-live="polite"></div>
+</section>
+<section class="panel">
+<h2>相同工况下的决定</h2>
+<table><thead><tr><th>切换试验</th><th>结果</th><th>经过时间</th><th>决定时位移</th></tr></thead><tbody id="rows"></tbody></table>
+<footer id="guard"></footer>
+</section>
+<footer><p>显示 52 条有共同位置冻结和实际滑移的指定试验。三种工况沿用相同轮角限制。横轴从摩擦开始变化计时，20 ms 一拍。80 mm 仅作比较。图中末拍没有新位置上报。</p>
+<p>持续检查用合成 IMU 叠加同场静止噪声。34 次滑移均触发挂起，32 次正常或仅带固定偏差的试验均完成。告警能阻止误起步，仍需单独验证实际停车能力。</p></footer>
+</main>
+<script>
+const runs=@@DATA@@,el=id=>document.getElementById(id),
+places={P81:'档案修复间',P82:'冷却循环间',P83:'零件封装线',P84:'传送带检修室',P85:'标本库过渡间',P88:'机场行李提取厅',P90:'岩芯编录站'},
+types={common:'μ 0.02 · 1 秒',common_slow:'μ 0.04 · 2 秒',bias:'μ 0.02 · 1 秒 + 常偏'},
+names={'联调':'仅位置','惯性':'初版 IMU','持续检查':'持续检查'}
+let track
+function menu(id,items,pref){
+ const node=el(id);node.replaceChildren()
+ for(const key of Object.keys(items))node.add(new Option(items[key],key))
+ if(items[pref])node.value=pref
+}
+function pick(site,model,kind,group){
+ el('site').value=site;el('model').value=model
+ let list=runs.filter(r=>r.site===site&&r.model===model)
+ menu('kind',Object.fromEntries(Object.entries(types).filter(([k])=>list.some(r=>r.kind===k))),kind)
+ list=list.filter(r=>r.kind===el('kind').value)
+ menu('group',Object.fromEntries(list.map(r=>[r.group,names[r.group]])),group)
+ track=list.find(r=>r.group===el('group').value)
+ const q=track, alarm=q.alarm!==null,t=q.alarm??q.release,at=q.x[t/20].toFixed(2)
+ el('title').textContent=site+'　'+names[q.group]+'　/　mm'
+ el('scrub').max=(q.x.length-1)*20
+ el('scrub').value=t
+ el('rows').replaceChildren()
+ for(const v of list){
+   let tr=el('rows').insertRow(),button=document.createElement('button'),d=v.alarm??v.release
+   button.textContent=names[v.group];button.onclick=()=>pick(site,model,v.kind,v.group)
+   tr.insertCell().append(button);tr.classList.toggle('selected',v===q)
+   tr.insertCell().innerHTML=v.alarm===null?'<b class="bad">误恢复</b>':v.alarm>=v.cross?'<b class="bad">迟报</b>':'<b>提前挂起</b>'
+   tr.insertCell().textContent=d+' ms';tr.insertCell().textContent=v.x[d/20].toFixed(2)+' mm'
+ }
+ el('guard').textContent=list.length===1?'该工况只跑了新版滑移试验。表中未补入其他工况的结果。':'每一行均为单独的闭环仿真。点击方法可查看完整轨迹。'
+ el('verdict').classList.toggle('bad',!alarm||t>=q.cross)
+ el('verdict').textContent=(alarm?(t<q.cross?'提前挂起':'告警偏晚'):'误恢复')+'　'+t+' ms 时已滑移 '+at+' mm。'+(alarm?'调度没有再发起步指令。':'调度曾恢复行进，试验程序在下一拍中止。')
+ el('cross').textContent=q.cross+' ms';el('maximum').textContent=q.peak.toFixed(2)+' mm'
+ draw()
+}
+function draw(){
+ const q=track,at=+el('scrub').value,i=at/20,svg=el('graph'),w=Math.max(275,svg.clientWidth),h=w<540?208:266,l=36,r=w-14,b=h-30,
+ x=t=>l+t/(q.x.length-1)/20*(r-l),y=n=>b-n/160*(b-29),event=q.alarm??q.release,
+ color=q.alarm===null||q.alarm>=q.cross?'#b64321':'#02715e'
+ svg.setAttribute('viewBox',[0,0,w,h].join(' '))
+ function line(x1,y1,x2,y2,c,d=''){return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+c+'" stroke-dasharray="'+d+'"/>'}
+ function label(a,c,t,anchor='end'){return '<text x="'+a+'" y="'+c+'" text-anchor="'+anchor+'">'+t+'</text>'}
+ function curve(arr,c){return '<polyline fill="none" stroke="'+c+'" stroke-width="2.8" points="'+arr.map((v,k)=>x(k*20)+','+y(v)).join(' ')+'"/>'}
+ let s=''
+ for(let v=0;v<=160;v+=40)s+=line(l,y(v),r,y(v),v===80?'#b26d2d':'#d8e1e6',v===80?'6 4':'')+label(l-6,y(v)+4,v)
+ for(let t=0;t<=(q.x.length-1)*20;t+=w<480?2000:1000)s+=label(x(t),b+21,t/1000+' s','middle')
+ s+=curve(q.x,'#235888')+curve(q.y,'#029886')+line(x(event),19,x(event),b,color,'5 4')+label(x(event),14,(q.alarm!==null?'告警 ':'误恢复 ')+event+' ms',x(event)>w/2?'end':'start')
+ s+=line(x(at),28,x(at),b,'#354e65','2 3')+'<circle cx="'+x(at)+'" cy="'+y(q.x[i])+'" r="5" fill="#235888" stroke="white" stroke-width="2"/>'
+ svg.innerHTML=s
+ el('actual').textContent=q.x[i].toFixed(2)+' mm';el('report').textContent=i<q.y.length?q.y[i].toFixed(2)+' mm':'无新样本'
+ el('clock').textContent=at+' ms'
+}
+menu('site',Object.fromEntries(Object.entries(places).map(([k,v])=>[k,k+'　'+v])),'P82')
+for(const id of ['site','kind','group','model'])el(id).onchange=()=>pick(el('site').value,el('model').value,el('kind').value,el('group').value)
+el('scrub').oninput=draw;el('action').onclick=()=>{el('scrub').value=track.alarm??track.release;draw()}
+el('peak').onclick=()=>{el('scrub').value=track.x.indexOf(Math.max(...track.x))*20;draw()}
+pick('P82','sr9','common','持续检查');window.onresize=draw
+</script></html>

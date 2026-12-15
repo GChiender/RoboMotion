@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>P30W · 巡检布局</title>
+<style>
+:root{--ink:#162f37;--green:#07695c;--teal:#007368;--soft:#536870;--line:#d3dedb;--purple:#765093}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:15px/1.55 system-ui,sans-serif;background:#f2f5f3;font-variant-numeric:tabular-nums}
+header{color:white;background:#12343a;border-bottom:4px solid #76cab4}
+main,header>div{margin:auto;max-width:1230px;padding:19px 26px}
+header small{color:#b0d5d0;letter-spacing:1.8px}
+h1,h2,h3,p{margin:0}h1{font-size:26px;letter-spacing:1px}h2{font-size:21px}h3{font-size:16px}
+small,footer{color:var(--soft);font-size:14px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
+nav{display:grid;grid-template-columns:1fr 1fr 1.2fr 1.4fr auto;gap:14px;align-items:end;margin:0 0 16px}
+input,select,button{color:inherit;background:white;border:1px solid #a7bcb7;border-radius:6px;font:inherit;min-height:40px;min-width:0;max-width:100%;padding:6px 12px}
+input,select{width:100%;display:block;margin-top:4px}
+button,select{cursor:pointer}button:hover{background:#e0f3ed}
+button[aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #c25b00;outline-offset:3px}
+section{display:grid;grid-template-columns:minmax(0,1.73fr) minmax(337px,1fr);gap:18px}
+article,aside,#empty{background:white;border:1px solid var(--line);border-radius:9px;padding:18px;min-width:0}
+aside>div+div,details{border-top:1px solid var(--line);margin-top:17px;padding-top:16px}
+.canvas{margin:12px 0}canvas{width:100%;display:block}
+#scene{font-size:21px}#series{color:var(--green)}
+.badge{font-size:13px;background:#e7f1ed;color:var(--green);padding:3px 9px;border-radius:4px}
+.key{display:flex;gap:6px 17px;flex-wrap:wrap;font-size:14px}
+.key i{font-style:normal;font-weight:700;font-size:17px}
+#choices{display:flex;gap:6px}#choices button{flex:1;letter-spacing:.4px;padding:6px}
+.tool{display:grid;grid-template-columns:1fr 1fr auto;gap:6px}
+#planText{margin:12px 0 5px;color:var(--soft)}
+#total{font-size:26px;color:var(--green);font-weight:700}
+#legs{display:grid;gap:6px;margin:10px 0}
+#legs button{display:flex;justify-content:space-between;align-items:center;gap:5px;text-align:left}
+#legs span{font-size:14px}
+#dimensions{margin:5px 0}
+#references{font-size:13px;overflow-wrap:anywhere;margin-top:8px}
+summary{cursor:pointer}footer{margin:16px 0}
+[hidden]{display:none!important}
+@media(max-width:860px){section{grid-template-columns:minmax(0,1fr)}nav{grid-template-columns:1fr 1fr}nav label:nth-child(3){grid-column:1/-1}.tool{grid-column:1/-1}
+main,header>div{padding:13px 14px}article,aside{padding:13px}h1{font-size:22px}#scene{font-size:18px}nav{gap:9px}body{font-size:16px}#scene{font-size:18px}label{min-width:0}
+#choices{width:100%}#choices button{min-height:42px}header .row{gap:3px}section{gap:10px}}
+nav label{min-width:0;overflow:clip}nav select{overflow:hidden;text-overflow:ellipsis}
+#decision{font-size:16px;color:#924505}#results{font-size:14px;margin-top:6px}#results b{color:var(--green)}
+@media(max-width:860px){nav{grid-template-columns:1fr;gap:5px}nav label{display:flex;align-items:center;white-space:nowrap;gap:8px}nav label{overflow:hidden}nav label span{font-size:14px}nav select,nav input{width:0;flex:1}}
+</style>
+</head>
+<body>
+<header><div class="row"><div><small>P30W  /  离线仿真</small><h1>巡检布局目录</h1></div><div><b>352 张布局 · 107 类环境</b><br><small>路线为计划线，仅离线复核，未放行实机</small></div></div></header>
+<main>
+<nav aria-label="布局筛选">
+<label>查找场景<input id="term" type="search" placeholder="U801、回收、recycling" autocomplete="off"></label>
+<label>地图范围<select id="filter"><option value="all">全部 · 352 张</option><option value="u">U 新布局 · 32 张</option><option value="challenge">U 有突现 · 4 张</option><option value="new">T 单路线 · 32 张</option><option value="double">S 双路线 · 32 张</option><option value="old">历史布局 · 256 张</option><option value="review">全部待复核 · 96 张</option><option value="problem">T 有失败 · 5 张</option><option value="plain">S 单侧隔墙 · 16 张</option><option value="island">S 巡检岛 · 16 张</option></select></label>
+<label>分类 / Family<select id="family"><option value="">全部分类</option></select></label>
+<label><span id="count" aria-live="polite"></span><select id="pick"></select></label>
+<div class="tool"><button id="prev">上一张</button><button id="next">下一张</button><button id="reset">重置</button></div>
+</nav>
+<p id="empty" hidden>没有符合条件的布局，请调整范围或清空搜索。</p>
+<section id="content">
+<article>
+<div class="row"><div><small id="series"></small><h2 id="scene"></h2></div>
+<div id="choices" aria-label="规划区域"><button id="standard">原带计划</button><button id="buffer">宽带计划</button></div></div>
+<div class="canvas"><canvas width="1440" height="1184" id="map" role="img" aria-label="场景平面图"></canvas></div>
+<div class="key"><span><i style="color:#34566a">▰</i> 固定设备</span><span><i style="color:#154058">H→</i> 起点、回家与开场朝向</span><span>① ② ③ 巡检站序</span></div>
+<div id="legend" class="key"><span><i style="color:#007368">━</i> 去程与站间</span><span><i style="color:#765093">┄</i> 返航</span><span><i style="color:#af580a">●</i> 标记线端点</span><span><i style="color:#cf7e21">▤</i> 标记带</span></div>
+</article>
+<aside>
+<div id="audit" aria-live="polite">
+<h3 id="decision"></h3><p id="results"></p><small id="reason"></small>
+</div>
+<div id="readout">
+<div class="row"><h3 id="planName"></h3><span class="badge" id="segments"></span></div>
+<div class="row"><strong id="total"></strong><small id="delta"></small></div>
+<p id="planText"></p><small id="spacing"></small>
+</div>
+<div id="segmentsView">
+<div class="row"><h3>按巡检顺序看路线</h3><button id="all">全部路段</button></div>
+<div id="legs"></div>
+<small id="focus" aria-live="polite"></small>
+</div>
+<div>
+<h3>布局信息</h3>
+<p id="dimensions"></p>
+<p id="points"></p>
+<p id="crossing"></p>
+</div>
+<details><summary>核对编号与数据来源</summary><div id="references"></div></details>
+</aside>
+</section>
+<footer>世界坐标单位为米。向右为 +X，向上为 +Y，底图每格 1 m。带宽为规划用禁行矩形的宽度，设备按平面占地绘制。仅供离线查阅。</footer>
+</main>
+<script>
+'use strict';
+const maps=__SCENES__;
+const $=id=>document.getElementById(id);
+let list=[], m=null, mode='standard', leg=-1;
+const green='#007368', violet='#765093', ink='#163649', amber='#ab5100';
+const fmt=n=>n.toFixed(2)+' m';
+const pair=p=>'('+p.map(n=>+n.toFixed(3)).join(', ')+')';
+const fresh=r=>!!r.routes.standard,single=r=>!!r.votes||!!r.trial;
+const normalize=s=>s.normalize('NFKC').toLowerCase().replace(/[ _-]/g,'');
+const families=new Map(maps.map(r=>[r.family,r.en]));
+for(const [cn,en] of [...families].sort((a,b)=>a[1].localeCompare(b[1])))$('family').append(new Option(cn+' / '+en,cn));
+function audit(){
+ const d=m.dispatch;
+ $('audit').hidden=!d;
+ if(!d)return;
+ if(m.trial){
+   const a=m.trial;
+   $('decision').textContent='待复核 · '+(d.tests===1?'仅空场':'突现未通过');
+   const b=document.createElement('b');
+   b.textContent='三维过渡方案通过 '+d.passed+' / '+d.tests;
+   $('results').replaceChildren(b,document.createElement('br'),'空场返航偏差 '+a.mm+' mm · 航向 '+a.deg+'°',document.createElement('br'),
+     d.tests===1?'动态情形未覆盖':'目标入区至撤权 '+a.lag+' ms');
+   $('reason').textContent='平面调度完成三站并返航。失联测试在第 1.8 秒触发，'+a.stop+' ms 后停稳。仅供仿真复核。';
+   return;
+ }
+ $('decision').textContent='待复核 · '+(single(m)?'仅空场':'未标记横穿')+' · '+d.decision;
+ $('results').replaceChildren();
+ const summary=document.createElement('b');
+ summary.textContent=(single(m)?'空场策略':'宽带条件')+'通过 '+d.passed+' / '+d.tests;
+ $('results').append(summary);
+ if(single(m)){
+   $('results').append(document.createElement('br'),m.votes.map((v,i)=>['直线保持','限时差动','预判差动'][i]+(v?' ✓':' 未通过')).join('　'));
+ }
+ $('reason').textContent=single(m)?'仅测三种空场控制，标记线未安排动态横穿。':'调度依据仅取宽带七项。未标记突现仍有失败，切换计划不改变判定。';
+}
+
+
+function draw(){
+ const canvas=$('map'), ctx=canvas.getContext('2d');
+ ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,720,592);
+ const compact=canvas.clientWidth<470, tick=compact?23:18, marker=compact?20:16;
+ const [w,h]=m.size, scale=Math.min(630/w,506/h);
+ const u=x=>360+(x-w/2)*scale, v=y=>282-(y-h/2)*scale;
+ const start=p=>ctx.moveTo(u(p[0]),v(p[1])),go=p=>ctx.lineTo(u(p[0]),v(p[1]));
+ function stroke(points,color,size,dash=[]){
+   ctx.beginPath();start(points[0]);points.slice(1).forEach(go);
+   ctx.strokeStyle=color;ctx.lineWidth=size;ctx.setLineDash(dash);ctx.stroke();ctx.setLineDash([]);
+ }
+ function rect([x,y,a,b],fill,border,line=1){
+   const box=[u(x),v(b),scale*(a-x),scale*(b-y)];
+   ctx.fillStyle=fill;ctx.fillRect(...box);ctx.strokeStyle=border;ctx.lineWidth=line;ctx.strokeRect(...box);
+ }
+ function label(x,y,txt,size,fill){
+   ctx.font='600 '+size+'px system-ui,sans-serif';ctx.textBaseline='middle';ctx.textAlign='center';ctx.fillStyle=fill;ctx.fillText(txt,x,y);
+ }
+ function dot([x,y],r,color,key){
+   ctx.beginPath();ctx.arc(u(x),v(y),r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
+   ctx.lineWidth=2.4;ctx.strokeStyle='white';ctx.stroke();
+   if(key)label(u(x),v(y)-.3,key,compact?24:19,'white');
+ }
+ function arrow(p,q,color,k,d){
+   const a=u(p[0]),b=v(p[1]),dx=u(q[0])-a,dy=v(q[1])-b;
+   ctx.save();ctx.translate(a+k*dx,b+k*dy);ctx.rotate(Math.atan2(dy,dx));
+   ctx.beginPath();ctx.moveTo(d,0);ctx.lineTo(-d,d*.74);ctx.lineTo(-d,-d*.74);ctx.closePath();
+   ctx.fillStyle=color;ctx.fill();ctx.restore();
+ }
+ rect([0,0,w,h],'#f7faf9','#a3b8b7',2);
+ for(let x=1;x<w;x++)stroke([[x,0],[x,h]],'#d7e3df',1);
+ for(let y=1;y<h;y++)stroke([[0,y],[w,y]],'#d7e3df',1);
+ for(let x=0;x<=w;x+=2)label(u(x),v(0)+23,String(x),tick,'#53656e');
+ for(let y=0;y<=h;y+=2)label(u(0)-21,v(y),String(y),tick,'#53656e');
+ label(u(w)+27,v(0),'X',tick,ink);label(u(0),v(h)-18,'Y',tick,ink);
+ const plan=m.routes[mode];
+ if(plan){
+   const [x,y,a,b]=plan.band;
+   rect(plan.band,'rgba(248,192,91,.22)','#c98732',2);
+   ctx.save();ctx.beginPath();ctx.rect(u(x),v(b),scale*(a-x),scale*(b-y));ctx.clip();
+   for(let i=u(x)-scale*(b-y);i<u(a);i+=18){
+     ctx.beginPath();ctx.moveTo(i,v(b));ctx.lineTo(i+scale*(b-y),v(y));ctx.lineWidth=1.4;ctx.strokeStyle='#f0cb92';ctx.stroke();
+   }
+   ctx.restore();
+   stroke([[4.6,3.6],[4.6,7.6]],amber,3.6,[8,5]);
+   for(const y of [3.6,7.6])dot([4.6,y],8,amber,'');
+ }
+ for(const box of m.boxes){
+   const [x,y,a,b,z]=box;
+   rect(box,z>=1.8?'#34596a':'#527888','#244454',1.4);
+   stroke([[x+.045,b-.05],[a-.045,b-.05]],'#91aeb6',2.4);
+ }
+ if(plan){
+   ctx.save();ctx.lineJoin='round';
+   for(let i=0;i<4;i++){
+     const path=plan.legs[i],col=i===3?violet:green;
+     ctx.globalAlpha=(leg<0||leg===i)?1:.12;
+     stroke(path,col,4.8,i===3?[9,8]:[]);
+     path.slice(1).forEach((q,j)=>{
+       const p=path[j];
+       if(Math.hypot(p[0]-q[0],p[1]-q[1])*scale>48)arrow(p,q,col,i===3?.37:.51,7.7);
+     });
+   }
+   ctx.restore();
+ }
+ m.points.forEach((p,i)=>dot(p,marker,green,String(i+1)));
+ const [hx,hy]=m.start,head=[hx+38/scale,hy];
+ stroke([m.start,head],ink,4.5);arrow(m.start,head,ink,1,9);dot(m.start,marker,ink,'H');
+ canvas.setAttribute('aria-label',m.site+' '+m.label+'，起点 '+pair(m.start)+' 朝右，站序 '+m.points.map(pair).join('、')+(plan?'，'+$('planName').textContent:''));
+}
+
+function focusLeg(k){
+ leg=k;
+ $('all').setAttribute('aria-pressed',k===-1);
+ Array.from($('legs').children).forEach((btn,i)=>btn.setAttribute('aria-pressed',i===k));
+ $('focus').textContent=k<0?'选择路段可突出显示该段，便于辨认重叠的往返路线。':'当前高亮第 '+(k+1)+' 段，其他路段已淡化。';
+ draw();
+}
+function show(site){
+ m=maps.find(r=>r.site===site);$('pick').value=site;
+ const i=list.indexOf(m);
+ $('prev').disabled=i<=0;$('next').disabled=i===list.length-1;
+ $('count').textContent='选择地图 · '+(i+1)+' / '+list.length;
+ $('scene').textContent=m.site+'  '+m.label;$('series').textContent=m.family+' / '+m.en+' · '+(fresh(m)?'双路线':single(m)?'单路线':'历史布局');
+ audit();if(single(m))mode='buffer';
+ const plan=m.routes[mode];
+ for(const id of ['legend','choices','segmentsView','crossing'])$(id).hidden=!plan;
+ $('choices').hidden=!fresh(m);
+ for(const id of ['standard','buffer'])$(id).setAttribute('aria-pressed',mode===id);
+ $('legs').replaceChildren();
+ $('planName').textContent=plan?(mode==='standard'?'原带计划':'宽带计划'):'仅有原始布局';
+ $('segments').textContent=plan?plan.segments+' 个线段':'无双路线';
+ $('spacing').textContent=plan?'分段表最小规划净空 '+fmt(plan.clearance):'';
+ $('total').textContent=plan?fmt(plan.length):'';
+ if(plan){
+   if(single(m))$('delta').textContent='仅此路线';
+   else{
+   const delta=m.routes.buffer.length-m.routes.standard.length;
+   $('delta').textContent='宽带与原带之差 '+(delta>=0?'+':'−')+fmt(Math.abs(delta));}
+   const [x,y,a,b]=plan.band;
+   $('planText').textContent='标记带宽 '+fmt(a-x)+'，长 '+fmt(b-y)+'。';
+   $('crossing').textContent='标记线端点 (4.6, 3.6) 与 (4.6, 7.6)';
+   ['起点 → 站 1','站 1 → 站 2','站 2 → 站 3','站 3 → 回家'].forEach((t,j)=>{
+     const b=document.createElement('button'),n=document.createElement('span');
+     b.textContent=t;n.textContent=fmt(plan.parts[j]);b.append(n);b.onclick=()=>focusLeg(j);$('legs').append(b);
+   });
+ }else{
+   $('planText').textContent='此图只展示设备占地和点位。本图无调度判定。';
+   $('delta').textContent='';
+ }
+ $('dimensions').textContent=m.size.join(' × ')+' m · '+m.boxes.length+' 块固定设备占地';
+ $('points').textContent='起点 / 回家 '+pair(m.start)+'，开场朝 +X。';
+ m.points.forEach((pt,i)=>{
+   $('points').append(document.createElement('br'),'站 '+(i+1)+'　'+pair(pt))
+ });
+ $('references').textContent='编号 '+m.site+'　来源 '+m.source+'　厘米占地 SHA-256 '+m.grid_cm;
+ focusLeg(plan?leg:-1);
+}
+function filter(){
+ const q=normalize($('term').value),family=$('family').value,scope=$('filter').value;
+ list=maps.filter(r=>{
+   const k=+r.site.slice(1);
+   const hit={all:true,u:!!r.trial,challenge:!!r.trial&&r.dispatch.tests===7,new:!!r.votes,double:fresh(r),old:!r.dispatch,review:!!r.dispatch,problem:!!r.votes&&r.votes.includes(false),plain:fresh(r)&&k<=616,island:fresh(r)&&k>616}[scope];
+   return hit&&(!family||family===r.family)&&[r.site,r.family,r.label,r.en].some(t=>normalize(t).includes(q));
+ });
+ $('pick').replaceChildren(...list.map(r=>new Option(r.site+'  '+r.label,r.site)));
+ $('pick').disabled=!list.length;$('content').hidden=!list.length;$('empty').hidden=!!list.length;
+ if(!list.length){$('prev').disabled=true;$('next').disabled=true;$('count').textContent='0 张地图';return}
+ show(list.includes(m)?m.site:list[0].site);
+}
+$('pick').onchange=()=>show($('pick').value);$('term').oninput=filter;$('filter').onchange=filter;$('family').onchange=filter;
+$('next').onclick=()=>show(list[list.indexOf(m)+1].site);$('prev').onclick=()=>show(list[list.indexOf(m)-1].site);
+$('all').onclick=()=>focusLeg(-1);
+for(const id of ['standard','buffer'])$(id).onclick=()=>{mode=id;show(m.site)};
+$('reset').onclick=()=>{m=maps[320];mode='standard';leg=-1;$('filter').value='all';$('family').value='';$('term').value='';filter()};
+window.addEventListener('resize',()=>{if(m&&!$('content').hidden)draw()});
+m=maps[320];filter();
+</script></body></html>

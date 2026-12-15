@@ -1,0 +1,56 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline'">
+<title>四张新图上的停车与恢复</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f5;color:#132d38;font:16px/1.6 system-ui,sans-serif}main{max-width:1220px;margin:auto;padding:34px 4vw}header,nav,.title,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}h1{font-size:clamp(25px,3.2vw,38px);margin:6px 0 0;letter-spacing:-.04em}h2{font-size:18px;margin:0}p{margin:6px 0 14px;color:#485e69}small,footer{color:#516875;font-size:13px}b{color:#027568}nav{justify-content:start;margin:20px 0 14px}button,select{font:inherit;color:inherit;background:white;border:1px solid #c9d4d9;border-radius:6px;padding:7px 14px;cursor:pointer;max-width:100%}button[aria-pressed=true]{background:#163b4c;color:white;border-color:#163b4c}
+section{display:grid;grid-template-columns:1.19fr 1fr;gap:14px}article{background:#fff;padding:20px;border:1px solid #dbe3e6;border-radius:10px;min-width:0}svg{width:100%;display:block;margin:14px auto}aside{border-top:1px solid #dbe3e6;margin-top:17px;padding-top:14px}code{font-size:11px;overflow-wrap:anywhere;color:#536775}strong{font-size:18px;color:#9b451d}strong.ok{color:#007967}footer{padding:17px 0 8px}details{font-size:13px;cursor:pointer}.chart{position:relative;background:#edf2f3;margin:15px 0;height:25px;border-radius:4px}.bar{position:absolute;height:13px;top:6px;background:#bd6031;border-radius:3px}.okbar{background:#008576}.chart:after{content:"";position:absolute;height:33px;top:-4px;width:2px;background:#183744;left:92.79%}#note{font-size:14px}.thin{font-size:14px;color:#4a6170}.teal{color:#007769}.rust{color:#a64316}
+@media(max-width:830px){section{grid-template-columns:1fr}article{padding:15px}main{padding:20px 4vw}nav{gap:6px}button{padding:7px 9px}}
+</style>
+<main><header><b>P30W　/　巡检实验</b><small>离线仿真　·　SR9　·　仅供复核</small></header>
+<h1>目标离开后，什么时候能继续巡检？</h1>
+<p>单穿 8 条任务中，延长净空确认后有 6 条通过。折返 8 条均在第 8 秒停止等待，转入人工复核。</p>
+<nav aria-label="选择地图及条件"><span id="tabs"></span>
+<select id="choice" aria-label="穿行时机"><option value="once_early">单穿 · 早段</option><option value="once_late">单穿 · 晚段</option><option value="return_early">折返 · 早段</option><option value="return_late">折返 · 晚段</option></select>
+<select id="policy" aria-label="地图轨迹"><option value="more">显示追加净空轨迹</option><option value="base">显示原方案轨迹</option></select></nav>
+<section><article><div class="title"><h2 id="name"></h2><small id="size"></small></div>
+<svg id="plan" aria-label="布局和路线，圆点为起点，方块为三处站点" role="img"></svg>
+<div class="thin">● 起点　■ 巡检站　┄ 规划路线　<b>━ 仿真轨迹</b>　<span class="rust">◎ 结束位置</span></div>
+<p id="note"></p></article>
+<article><h2>从暂停到恢复或复核</h2><small>横条表示等待，竖线为计划首穿后 3980 ms 的观察窗终点。</small>
+<div id="results"></div></article></section>
+<footer>4 张新图 · 16 组对照 · 32 条仿真轨迹　　仅比较同一预警模式，调整后属于开发集。</footer>
+<small>位置每 200 ms 抽取一次，另保留终点。评分使用原始记录。停稳通过需五层同时满足提前量和整个观察窗。目标在区内时机身无运动重叠，仍可能因恢复过早或到位失败而未通过。</small></main>
+<script>
+const data=__DATA__, el=id=>document.getElementById(id)
+let id='V909'
+for(const code of Object.keys(data).sort()){
+ const b=document.createElement('button')
+ b.textContent=code;b.onclick=()=>{id=code;paint()};el('tabs').append(b,document.createTextNode(' '))
+}
+function paint(){
+ for(const b of document.querySelectorAll('button'))b.setAttribute('aria-pressed',b.textContent===id)
+ const d=data[id],m=d.meta,[w,h]=m.size,c=d.runs[el('choice').value],r=c[el('policy').value]
+ el('name').textContent=id+'　'+m.name
+ el('size').textContent=w+' × '+h+' m'
+ el('note').textContent='当前轨迹已签收 '+r.signed+' / '+r.steps+' 个步骤，'+r.reason+'。'
+ const p=el('plan');p.setAttribute('viewBox','-0.25 -0.25 '+(w+.5)+' '+(h+.5))
+ const pts=xy=>xy.map(([x,y])=>x+','+(h-y)).join(' ')
+ const dot=([x,y],color,r,fill)=>'<circle cx="'+x+'" cy="'+(h-y)+'" r="'+r+'" fill="'+fill+'" stroke="'+color+'" stroke-width=".085"/>'
+ p.innerHTML='<rect width="'+w+'" height="'+h+'" fill="#f4f7f8" stroke="#79929c" stroke-width=".08"/>'+
+ m.boxes.map(([x,y,a,b])=>'<rect x="'+x+'" y="'+(h-b)+'" width="'+(a-x)+'" height="'+(b-y)+'" fill="#94a9b4"/>').join('')+
+ '<polyline points="'+pts(d.plan)+'" fill="none" stroke="#254659" stroke-width=".14" stroke-dasharray=".2 .2"/>'+
+ '<polyline points="'+pts(r.track)+'" fill="none" stroke="#008576" stroke-width=".08"/>'+
+ m.points.map(([x,y])=>'<rect x="'+(x-.18)+'" y="'+(h-y-.18)+'" width=".36" height=".36" fill="#183744"/>').join('')+
+ dot(m.start,'#183744',.16,'#183744')+dot(r.track.at(-1),'#bd4f1f',.33,'none')
+ el('results').innerHTML=['base','more'].map(k=>{
+ const v=c[k],msg=v.dt===null?'未恢复':(v.dt>0?'窗后 ':'提前 ')+Math.abs(v.dt)+' ms'
+ return '<aside><div class="title"><h2>'+(k==='base'?'原方案':'追加 500 ms 净空')+'</h2><strong class="'+(v.passed?'ok':'')+'">'+v.reason+'</strong></div>'+
+ '<div class="chart"><div class="bar '+(v.passed?'okbar':'')+'" style="left:'+((v.start+4000)/86)+'%;width:'+(v.graph/86)+'%"></div></div>'+
+ '<div class="title thin"><span>等待 '+v.graph+' ms</span><span>'+msg+'</span></div>'+
+ '<p class="thin">五层停稳'+(v.still?'通过':'未通过')+'　·　签收 '+v.signed+' / '+v.steps+'</p>'+
+ '<details><summary>查看轨迹 SHA-256</summary><code>'+v.sha+'</code></details></aside>'
+ }).join('')
+}
+el('policy').onchange=el('choice').onchange=paint;paint()
+</script></html>

@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>P30W · 联合巡检复盘</title>
+<style>
+:root{--ink:#15333b;--sub:#536870;--teal:#006960;--deep:#10313b;--line:#d2dfdc;--red:#a0332c;--orange:#ffb052;--paper:#f3f6f4;font:15px/1.5 system-ui,"Noto Sans CJK SC",sans-serif;color:var(--ink);background:var(--paper);font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}
+body,h1,h2,h3,p{margin:0}
+main,nav{width:min(1400px,96%);margin:auto}
+header{background:var(--deep);color:white}
+nav,.row,.switch,.group,.inline,.top,.player{display:flex;align-items:center;gap:10px}
+nav,.row,.top,.player{justify-content:space-between}
+nav{min-height:62px;flex-wrap:wrap;padding:9px 0}
+.brand{font:700 18px/1.3 ui-monospace,monospace;letter-spacing:.09em}
+.brand+span{color:#bcdfd7;font-size:13px;border-left:1px solid #51737a;padding-left:14px}
+nav select{color:var(--ink)}
+nav button{color:#dbefe9;background:transparent;border-color:#577780}
+nav .switch button[aria-pressed=true]{background:#32626c;color:white}
+button,select{font:inherit;border:1px solid var(--line);background:white;border-radius:6px;padding:6px 10px;color:inherit;cursor:pointer;min-width:0}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #2e97d7;outline-offset:2px}
+button:hover:not(:disabled){border-color:var(--teal);box-shadow:0 0 0 1px #409981}
+button:disabled{opacity:.5;cursor:default}
+button[aria-pressed=true],.primary{color:white;background:var(--teal);border-color:var(--teal)}
+h1{font-size:clamp(22px,2vw,30px);line-height:1.35}
+h2{font-size:18px;line-height:1.4}
+h3{font-size:15px}
+.help,small,footer{font-size:13px;color:var(--sub)}
+main{padding:22px 0 40px}
+.top{gap:20px;margin-bottom:18px}
+.top .help{margin-top:4px}
+.stats{display:grid;grid-template-columns:repeat(4,auto);gap:clamp(15px,3vw,45px)}
+.stats div{border-left:2px solid #bcd3cc;padding-left:12px;font-size:12px;color:var(--sub)}
+.stats strong{font-size:22px;display:block;color:var(--ink)}
+.layout{display:grid;grid-template-columns:minmax(230px,.67fr) minmax(420px,1.73fr) minmax(345px,1fr);gap:14px;align-items:start}
+.card{border-radius:12px;border:1px solid var(--line);background:#fff;min-width:0;padding:16px}
+.mapcard{padding:0;overflow:hidden}
+.maphead{padding:13px 16px}
+.maphead .help{color:var(--teal)}
+#title{margin-top:3px;font-size:19px}
+#filters{display:grid;grid-template-columns:1fr 1fr;margin:10px 0;gap:4px}
+#filters button,.switch button{font-size:13px;padding:6px 9px}
+#sites{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#sites button{padding:5px 2px 6px;font:600 13px/1.6 ui-monospace,monospace;border-radius:5px;position:relative}
+#sites button[aria-pressed=true]{background:#eaf6ef;color:var(--teal);outline:2px solid var(--teal)}
+.dots{display:flex;gap:3px;justify-content:center;margin-top:2px}
+.dots i{width:21%;height:5px;border-radius:1px}
+.yes{background:#178774}
+.no{background:#bb493c}
+.wait{background:#c98617}
+.legend{margin:13px 0;line-height:1.75;font-size:12px;color:var(--sub)}
+.legend span,.mapkey span{display:inline-flex;align-items:center;gap:4px;margin-right:9px}
+.legend i{width:10px;height:7px;display:block}
+#siteCounts{font-size:13px;color:var(--teal)}
+.tabs{display:flex;gap:5px;flex-wrap:wrap}
+.tabs button{font-size:13px;padding:6px 12px}
+.mapbg{position:relative;background:#132f3a}
+#map{width:100%;aspect-ratio:17.9/11.9;display:block}
+#map text{font:600 41px/1.2 system-ui,sans-serif;text-anchor:middle;dominant-baseline:central}
+#map .small{font-size:31px;fill:#c9e0e1}
+.mapkey{display:flex;flex-wrap:wrap;padding:0 14px 10px;gap:4px;color:#deecef;font-size:12px}
+.mapkey i{width:15px;border-top:3px solid #4fdfbc}
+.mapkey i.dash{border-top:2px dashed #e9e9fe}
+.mapkey i.zone{width:13px;height:10px;border:1px dashed #e7cc81}
+.mapkey i.dot{border:0;background:var(--orange);border-radius:50%;height:9px;width:9px}
+.mapkey i.gate{border:0;background:#986951;height:10px;width:10px}
+.transport{padding:14px 16px}
+.player button,.player select{padding:6px 9px;font-size:13px}
+#clock{font:600 18px/1.3 ui-monospace,monospace;white-space:nowrap}
+#seek{width:100%;height:23px;accent-color:var(--teal);margin:8px 0 0;cursor:pointer}
+#tickInfo{font-size:12px;color:var(--sub);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#marks{display:flex;gap:5px;flex-wrap:wrap;margin-top:11px}
+#marks button{font-size:12px;padding:4px 7px;background:#f5f8f7}
+#marks button[aria-pressed=true]{background:#e2f3ed;color:var(--teal)}
+#marks button b{font-weight:600}
+#marks button span{margin-left:4px}
+#marks button:disabled{display:none}
+.result{font-weight:650;font-size:13px;display:inline-block;padding:4px 9px;border-radius:5px;background:#ecf1f8;color:#325779}
+[data-tone=good]{background:#e2f3ec;color:#006154}
+[data-tone=bad]{background:#fbe6e3;color:var(--red)}
+[data-tone=warn]{background:#fff0ce;color:#80500b}
+#reason{margin:10px 0;font-size:14px}
+#numbers{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0 14px}
+#numbers span{display:block;font-size:12px;color:var(--sub)}
+#numbers b{font-size:16px}
+hr{border:none;border-top:1px solid var(--line);margin:14px 0}
+table{border-collapse:collapse;font-size:13px;width:100%}
+td,th{border-bottom:1px solid #e5ece9;text-align:right;padding:6px 1px}
+th{font-size:12px;color:var(--sub);font-weight:500}
+td:first-child,th:first-child{text-align:left}
+#axis{margin-bottom:10px}
+#axis .track{width:45%;position:relative;cursor:crosshair}
+.track div{height:18px;position:relative;background:#e9efef;overflow:hidden;border-radius:2px}
+.track i,.track em,.track b{display:block;position:absolute;top:0;height:100%}
+.track i{background:#456977}
+.track em{background:#ffbd5a66;border-left:1px dashed #b5731f;border-right:1px dashed #b5731f}
+.track b{width:2px;background:#ce3228}
+#axis .late{color:var(--red);font-weight:650}
+#axis td:last-child{font-size:12px}
+#pivot{margin-top:7px;font-size:13px;color:var(--sub)}
+#visits{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:10px}
+#visits button{padding:5px;font-size:12px;display:grid;gap:3px;align-content:start}
+#visits img{width:100%;border-radius:3px;display:block}
+#visits .result{font-size:12px;padding:3px}
+#visits .empty{aspect-ratio:192/116;display:grid;place-items:center;background:#e8eeee;font-size:12px}
+#faultText{margin:9px 0;font-size:13px}
+#faultList{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:10px}
+#faultList button{font-size:12px;padding:6px 2px}
+#faultList small{display:block;color:inherit;font-size:11px}
+#observations{overflow-wrap:anywhere}
+details{margin-top:12px;font-size:13px}
+summary{color:var(--teal);cursor:pointer}
+code{font:12px/1.45 ui-monospace,monospace;overflow-wrap:anywhere;display:block;margin:4px 0}
+details p{margin-top:8px;color:var(--sub)}
+#fineprint{margin-top:16px}
+footer{margin-top:14px;line-height:1.65}
+#overview{margin-top:14px}
+#overview table{font-size:14px}
+#overview table td,#overview table th{padding:7px 5px}
+#overview button{padding:4px 8px;font-size:13px}
+#overview .help{margin-top:7px}
+dialog{border:1px solid #abc9bf;border-radius:14px;width:min(480px,92vw);padding:18px;color:var(--ink)}
+dialog::backdrop{background:#09242999}
+dialog img{display:block;width:100%;margin:10px 0}
+dialog p{font-size:14px;margin:8px 0}
+[hidden]{display:none!important}
+@media(max-width:1240px){
+.layout{grid-template-columns:minmax(202px,.64fr) minmax(420px,1.55fr) minmax(316px,1fr);gap:10px}
+.card:not(.mapcard){padding:12px}
+#sites{gap:4px}
+#sites button{font-size:12px}
+#filters button{font-size:12px;padding:7px 3px}
+.stats{gap:16px}
+#numbers b{font-size:14px}
+.maphead .row{align-items:flex-start;flex-wrap:wrap}
+}
+@media(max-width:1030px){
+.layout{grid-template-columns:minmax(0,1.4fr) minmax(320px,1fr)}
+#directory{grid-column:1/-1;grid-row:2}
+#sites{grid-template-columns:repeat(8,minmax(0,1fr))}
+#filters,#faultList{grid-template-columns:repeat(4,minmax(0,1fr))}
+#faultList small{display:inline;margin-left:6px}
+.stats{gap:10px}
+.stats strong{font-size:19px}
+.top{flex-wrap:wrap}
+}
+@media(max-width:780px){
+main,nav{width:min(96%,660px)}
+.layout{display:flex;flex-direction:column}
+.layout>*{width:100%}
+#directory{order:3}
+main{padding-top:14px}
+.top{gap:13px;margin-bottom:14px}
+.stats{grid-template-columns:repeat(4,1fr);width:100%;gap:5px}
+.stats strong{font-size:16px}
+.stats div{font-size:11px;padding-left:6px}
+#sites{grid-template-columns:repeat(6,minmax(0,1fr))}
+#faultList{grid-template-columns:repeat(4,minmax(0,1fr))}
+#faultList small{display:block;margin:0}
+#overview table{font-size:12px}
+#overview th{font-size:11px}
+#overview table td,#overview table th{padding:6px 2px}
+.mapkey{gap:0}
+.player{flex-wrap:wrap}
+}
+@media(max-width:500px){
+main,nav{width:94%}
+h1{font-size:22px}
+nav{gap:5px;padding:8px 0}
+#sites{grid-template-columns:repeat(4,minmax(0,1fr))}
+#filters,#faultList{grid-template-columns:repeat(2,1fr)}
+#filters button,#sites button{font-size:14px}
+#overview button{font-size:11px;padding:4px}
+#overview .label{display:none}
+.maphead,.transport{padding:12px}
+.maphead .row{gap:8px}
+#title{font-size:17px}
+.tabs button,.player button,.player select{font-size:12px;padding:6px 8px}
+#clock{font-size:14px}
+#marks button{font-size:11px}
+#tickInfo{font-size:11px}
+.stats div{font-size:11px}
+.stats strong{font-size:15px}
+.row,.switch,.inline,.group{gap:6px}
+}
+@media(max-width:440px){.stats{grid-template-columns:1fr 1fr;gap:9px}.stats div{font-size:12px}.stats strong{font-size:16px}}
+</style>
+</head>
+<body>
+<header><nav>
+ <div class="group"><span class="brand">P30W</span><span>离线实验室 · C0-HW0D3</span></div>
+ <div class="switch"><button id="prev" aria-label="上一张地图">←</button><select id="site" aria-label="地图"></select><button id="next" aria-label="下一张地图">→</button></div>
+</nav></header>
+<main>
+<div class="top">
+ <div><h1>联合巡检复盘</h1><p class="help" id="intro"></p></div>
+ <div class="stats"><div>动态停车达标<strong id="haltRate"></strong></div><div>任务完成<strong id="complete"></strong></div><div>全部条件通过<strong id="passed"></strong></div><div>故障正确拒签<strong id="rejections"></strong></div></div>
+</div>
+<div class="layout">
+ <aside id="directory" class="card">
+  <div class="row"><h2>地图</h2><span id="siteCounts"></span></div>
+  <div id="filters"><button data-filter="all">全部</button><button data-filter="single">单穿未过</button><button data-filter="miss">停车未达</button><button data-filter="fault">故障测试</button></div>
+  <div id="sites"></div>
+  <div class="legend"><p>每格从左至右为空场、单穿、折返。</p>
+  <span><i class="yes"></i>通过</span><span><i class="wait"></i>超时待核</span><span><i class="no"></i>其他未过</span></div>
+  <hr><h3>站点故障测试</h3><p class="help" id="faultSummary"></p><div id="faultList"></div>
+ </aside>
+ <article class="card mapcard" id="replay">
+  <div class="maphead"><div class="row">
+   <div><p class="help" id="category"></p><h2 id="title"></h2></div>
+   <div class="tabs"><button data-kind="empty">空场</button><button data-kind="once">单穿</button><button data-kind="return">折返</button><button data-kind="fault">故障</button></div>
+  </div></div>
+  <div class="mapbg">
+   <svg id="map" viewBox="-35 -35 1790 1190" role="img" aria-label="仿真车间、规划路线和机身轨迹">
+    <defs>
+      <pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M0 100V0H100" stroke="#335361" stroke-width="2" fill="none"/></pattern>
+      <pattern id="hatch" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><rect width="22" height="22" fill="#674f41"/><rect width="8" height="22" fill="#ad805b"/></pattern>
+    </defs>
+    <g id="floor"></g>
+    <polyline id="plan" fill="none" stroke="#d4dce7" stroke-opacity=".85" stroke-width="7" stroke-dasharray="14 15"/>
+    <polyline id="actual" fill="none" stroke="#54deb7" stroke-width="7" stroke-opacity=".52" stroke-linejoin="round"/>
+    <polyline id="trail" fill="none" stroke="#54efba" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    <g id="pins"></g>
+    <g id="body">
+      <rect id="zone" x="-40" y="-84" width="230" height="168" rx="1" fill="#ffd363" fill-opacity=".08" stroke="#ffd363" stroke-width="4" stroke-dasharray="10 7"/>
+      <rect x="-50" y="-31" width="100" height="62" rx="12" fill="#fcfbeb" stroke="#0b1e25" stroke-width="5"/>
+      <path d="M-16 -16 L28 0 -16 16 -6 0 Z" fill="#035f56"/>
+    </g>
+    <circle id="target" r="14" fill="#ffab42" stroke="#ffe1ac" stroke-width="5" visibility="hidden"/>
+   </svg>
+   <div class="mapkey"><span><i class="dash"></i>规划</span><span><i></i>机身仿真轨迹</span><span><i class="gate"></i>临时阻断</span><span><i class="zone"></i>观察区</span><span><i class="dot"></i>穿行目标</span><span>每格 1 m</span></div>
+  </div>
+  <div class="transport">
+   <div class="player"><div class="group"><button id="play" class="primary">播放</button><button id="start">归零</button><select id="speed" aria-label="回放速度"><option value=".25">0.25×</option><option value="1">1×</option><option selected value="4">4×</option><option value="20">20×</option></select></div><span id="clock"></span></div>
+   <input id="seek" type="range" min="0" step=".5" aria-label="仿真时钟">
+   <div id="tickInfo"><span id="position"></span><span id="phase"></span></div>
+   <div id="marks"></div>
+   <p class="help" id="fineprint">回放使用仿真机身位姿。前 20 秒每 20 ms 一个点，之后每 100 ms 一个点并保留终点。橙色目标按预设时刻与轨迹复原。入区按独立 0.5 ms 网格评分。</p>
+  </div>
+ </article>
+ <section class="card" id="observations">
+  <div class="row"><h2 id="runTitle">验收结果</h2><span class="result" id="result"></span></div>
+  <p id="reason"></p><div id="numbers"></div>
+  <hr>
+  <div id="safety">
+   <div class="row"><h3>五层停车</h3><span class="result" id="strict"></span></div>
+   <p id="pivot"></p>
+   <table id="axis"><thead><tr><th>检查层</th><th class="track" id="span"></th><th>裕量 ms</th></tr></thead><tbody></tbody></table>
+   <p class="help">深色为活动，橙色为必须保持停止的时段，红线为所选时刻。裕量从窗口内最后一次活动结束算到基准入区，五层均须达到 500 ms。</p>
+   <p id="budget" class="help"></p>
+   <hr>
+  </div>
+  <div class="row"><h3>站点签收</h3><span id="signed" class="help"></span></div>
+  <div id="visits"></div><p id="faultText"></p>
+  <details><summary>查看轨迹和回执摘要</summary><div id="proof"></div></details>
+ </section>
+</div>
+<section id="overview" class="card">
+ <h2>按任务条件核对</h2>
+ <table><thead><tr><th>条件</th><th>实际入区</th><th>五层达标</th><th>已完成</th><th>通过</th><th>未过<span class="label">任务追溯</span></th></tr></thead><tbody></tbody></table>
+ <p id="coverage" class="help"></p>
+</section>
+<footer>仅用于离线仿真核对。GPTAgent 和混合架构均使用脚本提案。动态任务按计划首穿和实际首次入区的较早值检查提前量，持续检查至计划首穿后 3980 ms。停车达标不保证任务完成。完整验收还包括三站签收、到位复核、净空与返航等条件。返航要求距起点不超过 80 mm，航向偏差不超过 5°。故障测试独立统计，正确拒签会中止任务，不能计作通过。没有实机操作或外部告警投递。</footer>
+</main>
+<dialog id="photo"><div class="row"><h2 id="photoTitle"></h2><button id="close">关闭</button></div><img id="image" alt="本次仿真站点原图"><p id="caption"></p><code id="imageHash"></code><button id="inspectTime">定位到采图时刻</button></dialog>
+<script type="application/json" id="evidence">__DATA__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),all=q=>Array.from(document.querySelectorAll(q))
+const db=JSON.parse($('evidence').textContent),sites=db.sites,ids=Object.keys(sites)
+const modes=['empty','once','return'],labels={empty:'空场',once:'单穿',return:'折返',fault:'故障'}
+const layers=['任务图','许可','执行','速度指令','机身']
+const reasons={complete:'任务完成',hold_timeout:'本地暂停达到 8 秒，进入复核',action_timeout:'单步超过 30 秒，进入复核',
+geometry_outside_arrival:'到位几何复核未通过',panel_alarm:'面板红灯，拒签待核',panel_unreadable:'面板不可判读，拒签待核',
+arrival:'到位条件未满足',drift_rotation:'发生转向漂移，进入复核',localization_conflict:'定位冲突'}
+const values=Object.values(sites),tasks=values.flatMap(s=>modes.map(k=>s.runs[k])),dynamic=tasks.filter(r=>r.actor),faults=values.map(s=>s.runs.fault).filter(Boolean)
+const node=(tag,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;return e}
+const state=(e,v)=>e.setAttribute('aria-pressed',String(v))
+const write=(id,text)=>{$(id).textContent=text}
+const fmt=t=>t==null?'—':(t/1000).toFixed(Number.isInteger(t)?3:4)+' s'
+const short=t=>(t/1000).toFixed(2)+'s'
+const rate=(a,flag)=>a.filter(flag).length+'/'+a.length
+const pill=(el,text,tone)=>{el.textContent=text;el.dataset.tone=tone}
+const status=r=>r.passed?'yes':r.outcome==='超时待核'?'wait':'no'
+const fmtxy=(x,y)=>[x*100,1120-y*100]
+const pts=p=>p.map(([x,y])=>fmtxy(x,y).map(v=>v.toFixed(1)).join(',')).join(' ')
+const svg=(tag,attrs,text)=>{
+ const e=document.createElementNS('http://www.w3.org/2000/svg',tag)
+ for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v)
+ if(text!=null)e.textContent=text
+ return e
+}
+write('intro',ids.length+' 张布局 · '+new Set(values.map(s=>s.family)).size+' 类车间 · '+tasks.length+' 条路线任务 + '+faults.length+' 条故障测试')
+write('haltRate',rate(dynamic,r=>r.strict===1)+' · '+Math.round(dynamic.filter(r=>r.strict===1).length/dynamic.length*100)+'%')
+write('complete',rate(tasks,r=>r.complete))
+write('passed',rate(tasks,r=>r.passed))
+write('rejections',rate(faults,r=>r.fault.verdict==='正确拒签'))
+const faultCount=label=>faults.filter(r=>r.fault.verdict===label).length
+write('faultSummary','误签 '+faultCount('故障误签')+' · 未到故障站 '+faultCount('未到故障站')+' · 未确认 '+faultCount('未确认'))
+const buttons={},faultButtons={}
+let selected=ids[0],mode='once',run,site,track,trail,stepTime,at=0,playing=0,last=0,horizon=0
+for(const id of ids){
+ const s=sites[id],b=node('button',id),dots=node('span')
+ dots.className='dots';b.dataset.site=id
+ for(const k of modes){const dot=node('i');dot.className=status(s.runs[k]);dots.append(dot)}
+ b.title=s.label+' · '+modes.map(k=>labels[k]+' '+s.runs[k].outcome).join(' / ')
+ b.setAttribute('aria-label',id+' '+b.title);b.append(dots)
+ b.onclick=()=>select(id,mode,true)
+ $('sites').append(b);buttons[id]=b
+ $('site').add(new Option(id+' · '+s.family,id))
+}
+for(const r of faults){
+ const b=node('button',r.site+' '+r.fault.name)
+ b.append(node('small',r.fault.verdict))
+ b.dataset.fault=r.site;b.onclick=()=>select(r.site,'fault',true)
+ $('faultList').append(b);faultButtons[r.site]=b
+}
+function filter(key){
+ let n=0
+ for(const s of values){
+  const ok=key==='all'||(key==='single'&&!s.runs.once.passed)||(key==='miss'&&['once','return'].some(k=>s.runs[k].strict!==1))||(key==='fault'&&s.runs.fault)
+  buttons[s.site].hidden=!ok;if(ok)n++
+ }
+ for(const b of all('[data-filter]'))state(b,b.dataset.filter===key)
+ write('siteCounts',n+' / '+ids.length)
+}
+for(const b of all('[data-filter]'))b.onclick=()=>filter(b.dataset.filter)
+filter('all')
+function change(delta){select(ids[(ids.indexOf(selected)+delta+ids.length)%ids.length],mode)}
+$('prev').onclick=()=>change(-1);$('next').onclick=()=>change(1)
+$('site').onchange=e=>select(e.target.value,mode)
+for(const b of all('[data-kind]'))b.onclick=()=>select(selected,b.dataset.kind)
+for(const k of modes){
+ const rows=tasks.filter(r=>r.kind===k),tr=$('overview').querySelector('tbody').insertRow()
+ for(const text of [labels[k],k==='empty'?'—':rate(rows,r=>r.clock.entry_ms!=null),k==='empty'?'—':rate(rows,r=>r.strict===1),rate(rows,r=>r.complete),rate(rows,r=>r.passed)])tr.insertCell().textContent=text
+ const missed=rows.filter(r=>!r.passed),td=tr.insertCell()
+ if(!missed.length){td.textContent='—';continue}
+ const go=node('button','定位 '+missed.length+' 条')
+ go.onclick=()=>{const i=missed.findIndex(r=>r.site===selected&&mode===k);select(missed[(i+1)%missed.length].site,k,true);$('replay').scrollIntoView({block:'start'})}
+ td.append(go)
+}
+write('coverage','主任务按预置路线计数，含中途停下的任务。另组故障测试共 '+faults.length+' 条，有 '+faults.filter(t=>t.fault.verdict!=='未到故障站').length+' 条到达故障站。活动时段使用任务图、执行记录和物理步峰值重建。机身平面速度超过 0.01 m/s 或转速超过 0.05 rad/s 算作运动。')
+function select(id,kind,scroll=false){
+ pause()
+ selected=id;site=sites[id];mode=site.runs[kind]?kind:'once';run=site.runs[mode]
+ $('site').value=id
+ for(const k of ids)state(buttons[k],k===id)
+ for(const [k,b] of Object.entries(faultButtons))state(b,id===k&&mode==='fault')
+ for(const b of all('[data-kind]')){
+  b.hidden=!site.runs[b.dataset.kind];state(b,b.dataset.kind===mode)
+ }
+ write('title',id+' · '+site.label)
+ write('category',site.family+' / '+(run.mode==='gpt'?'GPTAgent':'混合架构')+' · '+(run.fault?run.fault.name:labels[mode]))
+ drawMap()
+ drawInfo()
+ const c=run.clock
+ $('seek').max=c.end_ms
+ const event=run.fault&&run.visits.find(x=>x.n===run.fault.station)
+ seek(event?event.ms:(c.entry_ms??c.graph_hold_ms??c.review_ms??c.end_ms))
+ if(scroll&&innerWidth<=1030)$('replay').scrollIntoView({block:'start'})
+}
+function drawMap(){
+ const floor=$('floor'),pins=$('pins')
+ floor.replaceChildren(svg('rect',{width:1720,height:1120,fill:'url(#grid)',stroke:'#7497a2','stroke-width':4}))
+ pins.replaceChildren()
+ for(const [group,fill] of [[site.boxes,'#537380'],[site.cells,'url(#hatch)']])for(const [x,y,X,Y] of group){
+  floor.append(svg('rect',{x:x*100,y:1120-Y*100,width:(X-x)*100,height:(Y-y)*100,rx:6,fill,stroke:'#7b9197','stroke-width':3}))
+ }
+ $('plan').setAttribute('points',pts(site.route))
+ for(const [n,p] of [site.start,...site.stations].entries()){
+  const [x,y]=fmtxy(...p),g=svg('g',{transform:'translate('+x+' '+y+')'})
+  g.append(svg('circle',{r:34,fill:n?'#133745':'#f4e2af',stroke:n?'#d5e7ee':'#132f3a','stroke-width':5}),
+           svg('text',{y:-1,fill:n?'white':'#14303a'},n||'起'))
+  pins.append(g)
+ }
+ const raw=Uint8Array.from(atob(run.states),c=>c.charCodeAt(0)),view=new DataView(raw.buffer)
+ track=[];trail=[];stepTime=[]
+ for(let i=0;i<raw.length/6;i++){
+  const x=view.getInt16(6*i,true)/1000,y=view.getInt16(6*i+2,true)/1000,h=view.getInt16(6*i+4,true)/1000
+  track.push([x,y,h])
+  stepTime.push(Math.min(run.clock.end_ms,i<=1000?i*20:20000+(i-1000)*100))
+  const point=fmtxy(x,y).map(v=>v.toFixed(1)).join(',')
+  if(i===0||point!==trail.at(-1))trail.push(point);else trail.push('')
+ }
+ $('actual').setAttribute('points',trail.join(' '))
+ $('zone').setAttribute('visibility',run.actor?'visible':'hidden')
+}
+function position(t){
+ if(!run.actor)return null
+ const c=run.actor,[x,y,h]=c.anchor,d=c.distance,v=t-run.clock.appearance_ms
+ let q
+ if(v>=-3648&&v< -1648)q=-3+.000625*(v+3648)
+ else if(v>=-1648&&v<0)q=-1.75+1.03*(v+1648)/1648
+ else if(v>=0&&v<1440)q=(v-720)/1000
+ else if(mode==='return'&&v>=2540&&v<3980)q=(3260-v)/1000
+ else return null
+ q*=c.side
+ return fmtxy(x+d*Math.cos(h)-q*Math.sin(h),y+d*Math.sin(h)+q*Math.cos(h))
+}
+function seek(t){
+ at=Math.min(run.clock.end_ms,Math.max(0,Math.round(t*2)/2));$('seek').value=at
+ const i=at===run.clock.end_ms?track.length-1:at<20000?Math.floor(at/20):1000+Math.floor((at-20000)/100)
+ const [x,y,h]=track[i],point=fmtxy(x,y)
+ $('body').setAttribute('transform','translate('+point.join(' ')+') rotate('+(-h*180/Math.PI)+')')
+ $('trail').setAttribute('points',trail.slice(0,i+1).join(' '))
+ const pos=position(at)
+ $('target').setAttribute('visibility',pos?'visible':'hidden')
+ if(pos){$('target').setAttribute('cx',pos[0]);$('target').setAttribute('cy',pos[1])}
+ write('clock',fmt(at)+' / '+short(run.clock.end_ms))
+ write('position','位姿 '+fmt(stepTime[i])+' · '+x.toFixed(2)+' / '+y.toFixed(2)+' m')
+ const c=run.clock
+ let status='巡检中'
+ if(c.graph_hold_ms!=null&&at>=c.graph_hold_ms)status='任务暂停'
+ if(c.resume_ms!=null&&at>=c.resume_ms)status='恢复后巡检'
+ if(c.review_ms!=null&&at>=c.review_ms)status='待复核'
+ if(at===c.end_ms)status=run.outcome
+ write('phase',status)
+ for(const b of all('#marks button'))state(b,Number(b.dataset.ms)===at)
+ for(const b of all('#axis .track b')){b.hidden=at>horizon;b.style.left=Math.min(100,100*at/horizon)+'%'}
+}
+function pause(){cancelAnimationFrame(playing);playing=0;write('play','播放')}
+function frame(now){
+ const elapsed=Math.min(160,now-last)
+ last=now;seek(at+elapsed*Number($('speed').value))
+ if(at>=run.clock.end_ms){pause();return}
+ playing=requestAnimationFrame(frame)
+}
+$('play').onclick=()=>{
+ if(playing){pause();return}
+ if(at>=run.clock.end_ms)seek(0)
+ write('play','暂停');last=performance.now();playing=requestAnimationFrame(frame)
+}
+$('start').onclick=()=>{pause();seek(0)}
+$('seek').oninput=e=>{pause();seek(Number(e.target.value))}
+$('seek').onkeydown=e=>{
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+  e.preventDefault();pause();seek(at+(e.key==='ArrowRight'?1:-1)*(e.shiftKey?.5:20))
+ }
+}
+function mark(label,t){
+ if(t==null||t>run.clock.end_ms||t<0)return
+ const b=node('button')
+ b.dataset.ms=t;b.append(node('b',label),node('span',fmt(t)))
+ b.onclick=()=>{pause();seek(t)}
+ $('marks').append(b)
+}
+function drawInfo(){
+ const t=run,c=t.clock,vis=t.visits
+ const good=t.passed!==0
+ write('runTitle',t.fault?t.fault.name+' · 签收':labels[t.kind]+' · 任务验收')
+ const text=t.fault?t.fault.verdict:t.outcome
+ pill($('result'),text,t.fault?(text==='正确拒签'?'good':text==='故障误签'?'bad':'warn'):good?'good':status(t)==='wait'?'warn':'bad')
+ write('reason',(reasons[t.reason]||t.reason)+'。'+(t.fault?'故障测试不计入主任务通过率。':t.complete&&!good?'流程已完成，仍有验收条件未满足。':t.reason==='hold_timeout'?'暂停到期，未完成巡检。':''))
+ $('numbers').replaceChildren()
+ for(const [label,value] of [['动作签收',t.signed+'/'+t.steps],['结束距起点',Math.round(t.home)+' mm'],['终点航向',t.heading.toFixed(1)+'°']]){
+  const d=node('div');d.append(node('span',label),node('b',value));$('numbers').append(d)
+ }
+ $('marks').replaceChildren()
+ if(t.actor){
+  mark('目标出现',c.appearance_ms-3648);mark('全幅预警',c.wide_ms);mark('图暂停',c.graph_hold_ms)
+  mark('本地阻断',c.local_hold_ms);mark('近区预警',c.near_ms);mark('实际入区',c.entry_ms)
+  mark('计划首穿',c.appearance_ms)
+  if(mode==='return')mark('折返出现',c.appearance_ms+2540)
+  mark('观察结束',c.appearance_ms+3980);mark('恢复',c.resume_ms)
+ }
+ for(const s of vis)mark('站 '+s.n,s.ms)
+ mark('待核',c.review_ms);mark('结束',c.end_ms)
+ $('marks').append(...all('#marks button').sort((a,b)=>Number(a.dataset.ms)-Number(b.dataset.ms)))
+ $('safety').hidden=!t.actor
+ if(t.actor)drawTimeline()
+ write('signed',vis.filter(x=>x.signed!=null).length+' / 3 站已签')
+ $('visits').replaceChildren()
+ for(let i=1;i<=3;i++){
+  const s=vis[i-1],b=node('button')
+  b.dataset.station=i;b.append(node('span','站 '+i));b.disabled=!s
+  if(s){
+   const pic=node('img'),result=node('span',s.result)
+   pic.src='data:image/png;base64,'+db.images[s.digest];pic.alt='站 '+i+' 面板'
+   result.className='result';result.dataset.tone=['故障误签','正常拒签'].includes(s.result)?'bad':s.signed!=null||s.result==='正确拒签'?'good':'warn'
+   b.append(pic,result);b.onclick=()=>openPhoto(s)
+  }else{
+   const empty=node('span','无取证');empty.className='empty';b.append(empty)
+  }
+  $('visits').append(b)
+ }
+ let explanation=''
+ if(t.fault)explanation='故障设在第 '+t.fault.station+' 站。'+({
+   red1:'红灯应触发拒签。',falsegreen:'绿色亮点可能干扰判读。',stuck:'实际故障，灯仍显示正常。',replay:'第二站重复第一站的图像。'
+ }[t.batch.split('_').at(-1)]||'')
+ if(!vis.length)explanation+=' 本次未取得站点图像。'
+ else if(vis.some(x=>x.result==='已读未签'))explanation+=' 图像已判读，但缺少签收回执。'
+ else explanation+=' 点击面板查看原图和回执时刻。'
+ write('faultText',explanation)
+ $('proof').replaceChildren()
+ for(const [k,v] of [['任务',t.batch],['双路 RGB / 路口深度',t.frames+' 帧/路 · '+t.exposures+' 次曝光'],['结束原因',t.reason],['归一化形状',site.shape],['厘米栅格',site.grid],['trace.npz',t.trace],['hold.npz',t.peaks],['review.json',t.log],['panel.jsonl',t.panel],['case.json',t.case]]){
+  $('proof').append(node('p',k),node('code',v))
+ }
+}
+function drawTimeline(){
+ const c=run.clock,entry=c.entry_ms,boundary=Math.min(entry??Infinity,c.appearance_ms),end=c.appearance_ms+3980
+ horizon=Math.min(c.end_ms,20000)
+ pill($('strict'),run.strict===1?'停车达标':run.strict===0?'停车未达':'覆盖不足',run.strict===1?'good':'bad')
+ write('pivot',(entry==null?'未实际入区，按计划判定':'实际入区 '+fmt(entry))+' · 最小间距 '+(run.gap==null?'—':Math.round(run.gap)+' mm'))
+ const tr=$('axis').tBodies[0];tr.replaceChildren()
+ write('span','0 – '+(horizon/1000).toFixed(1)+' s')
+ for(const [i,g] of run.layers.entries()){
+  const row=tr.insertRow(),cell=row.insertCell();cell.textContent=layers[i]
+  const box=row.insertCell(),track=node('div');box.className='track';box.append(track)
+  const add=(tag,x,y)=>{
+   const e=node(tag);e.style.left=100*x/horizon+'%';e.style.width=100*(y-x)/horizon+'%';track.append(e)
+  }
+  for(const [a,b] of g.intervals)add('i',a,b)
+  add('em',boundary-500,end);track.append(node('b'))
+  track.onclick=e=>{pause();seek((e.clientX-track.getBoundingClientRect().left)/track.clientWidth*horizon)}
+  const lead=row.insertCell();lead.textContent=g.lead??'—'
+  if(g.lead!=null&&g.lead<500)lead.className='late'
+ }
+ write('budget','本地暂停 '+fmt(c.local_span_ms)+' · 任务图暂停 '+fmt(c.graph_span_ms)+' · 入区期间机身运动重叠 '+run.layers[4].overlap+' ms。')
+}
+function openPhoto(s){
+ pause()
+ const tag={normal:'正常',alarm:'故障',unknown:'不可读'}
+ write('photoTitle',selected+' · 第 '+s.n+' 站')
+ $('image').src='data:image/png;base64,'+db.images[s.digest]
+ write('caption','采图 '+fmt(s.ms)+' · 设定 '+tag[s.expected]+' · 判读 '+tag[s.predicted]+'。'+s.result+'，签收时刻 '+fmt(s.signed)+'。')
+ write('imageHash',s.action+' / PNG '+s.digest)
+ $('inspectTime').onclick=()=>{$('photo').close();seek(s.ms);$('replay').scrollIntoView({block:'start'})}
+ $('photo').showModal()
+}
+$('close').onclick=()=>$('photo').close()
+select((dynamic.find(t=>t.kind==='once'&&t.passed&&t.clock.entry_ms!=null)||dynamic[0]).site,'once')
+</script>
+</body></html>

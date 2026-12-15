@@ -1,0 +1,72 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>P30W · 回零后的 2.4 秒</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f6f3;color:#142c36;margin:0;font:15px/1.6 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1100px;margin:auto;padding:32px 4% 64px}header{border-top:4px solid #153b44;padding:16px 0}small{font-size:12px;color:#3f6873;font-weight:650;letter-spacing:.08em}h1,h2,p{margin:0}h1{font-size:clamp(26px,4vw,38px);letter-spacing:-.03em}h2{font-size:19px;margin:3px 0 8px}p{color:#49616a;margin:6px 0 14px}.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0 15px}label{color:#445d63;font-size:13px}select{font:inherit;font-size:14px;background:white;border:1px solid #acc2c2;border-radius:5px;padding:7px;color:#142c36;max-width:100%}section{background:white;border:1px solid #d7e0df;padding:20px;margin:0 0 18px;border-radius:10px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.stat{background:#eff5f3;padding:10px 13px;border-radius:6px;font-size:12px;color:#42616a}.stat strong{display:block;font-size:22px;color:#124946}canvas{width:100%;height:250px;display:block}.legend{font-size:13px;display:flex;gap:14px;flex-wrap:wrap}.legend b:before{content:'';display:inline-block;width:15px;border-top:3px solid;vertical-align:middle;margin-right:6px}input{width:100%;accent-color:#00776b}#load{display:grid;grid-template-columns:1fr 1fr;gap:10px}#load span{border-radius:4px;padding:8px 12px;font-size:14px;color:#0e3e43}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap;font-size:14px}td,th{padding:8px;border-bottom:1px solid #e2e9e7}th{color:#57747b;font-weight:500}.scroll{overflow:auto}#foot{font-size:13px} @media(max-width:630px){main{padding:15px 11px 35px}.grid{grid-template-columns:repeat(2,1fr);gap:6px}.stat strong{font-size:19px}section{padding:14px}table{font-size:12px}td,th{padding:7px 3px}canvas{height:210px}#load span{font-size:12px;padding:8px}p{font-size:14px}}
+</style>
+<main>
+<header><small>P30W-C0-HW0D3　 /　离线实验 69</small><h1>回零后的 2.4 秒</h1><p>由真实动作复验与仿真制动对照组成。两部分使用各自的时钟和模型。</p></header>
+<section><small>01　连续物理仿真 · 60 个制动起点</small><h2>速度峰值来自哪个方向？</h2>
+<div class="bar"><label>场地与故障 <select id="site"></select></label><label>对照组 <select id="arm"></select></label></div>
+<div class="grid" id="metrics"></div>
+<div class="bar legend"><b style="color:#00796f">机身平面速率</b><b style="color:#b44c17">机身横向速度</b><b style="color:#4a5eb5">质心横向速度</b></div>
+<canvas id="sim" aria-label="回零后的速度分量"></canvas>
+<input type="range" id="cursor" min="0" max="119" value="4" aria-label="查看时刻">
+<h2 id="moment"></h2><div id="load"></div><p id="note"></p>
+<div class="scroll"><table><thead><tr><th>保持方式</th><th>峰值 m/s</th><th>横移 mm</th><th>回退 mm</th><th>停稳 ms</th></tr></thead><tbody id="compare"></tbody></table></div>
+<p id="foot">以首次零速度指令为 0 ms。横向以制动前 100 ms 的世界系行进方向为准，正值向左。轮载为随后 20 ms 的均值。停稳取首次满足连续 25 个样本的末端。回退按完整 2.4 秒统计。</p></section>
+<section><small>02　实测回放 · 12 段动作</small><h2>真实反馈与 SR9 预测</h2>
+<div class="bar"><select id="clip" aria-label="实测片段"></select><select id="signal" aria-label="选择通道"></select><select id="model" aria-label="选择预测模型"></select></div>
+<div class="legend"><b style="color:#00796f">实测</b><b style="color:#b44c17">同段 SE2 预测</b></div>
+<canvas id="real" aria-label="实测与预测曲线"></canvas><p id="error"></p>
+<p>此处零点是实测四轮进入保持的板端时刻。每条曲线只取随后 150 ms，不跨下一次动作。D 场四段连续模拟，各动作均为历史开发复验。</p></section>
+<section><small>03　合成航向扰动 · 30 类环境</small><h2>巡检许可与停车</h2>
+<select id="room" aria-label="选择地图"></select>
+<div class="scroll"><table><thead><tr><th>输入</th><th>检查点</th><th>超过阈值到请求</th><th>结果</th></tr></thead><tbody id="task"></tbody></table></div>
+<p>双摄共偏以等效航向偏移注入，独立定位按模拟消息到达。表中时间不含制动过程。没有现场执行或接入在线模型。</p></section>
+</main>
+<script>
+const data=__INPUT__, $=id=>document.getElementById(id), f=(x,n=2)=>Number(x).toFixed(n)
+const colors=['#00796f','#b44c17','#4a5eb5'], options=(id,items)=>{for(const [key,label] of items)$(id).add(new Option(label,key))}
+const arms={original:'巡检 · KD 12',factory:'原厂 · KD 5',blend:'KD 12 ＋ 过渡',both:'KD 5 ＋ 过渡'}
+function graph(id,x,series,unit,index=-1){
+ const el=$(id), W=el.clientWidth,H=el.clientHeight
+ el.width=2*W;el.height=2*H;const c=el.getContext('2d');c.scale(2,2)
+ const v=series.flat(),max=Math.max(.0001,...v),min=Math.min(0,...v),pad=(max-min)*.08
+ const X=t=>52+(W-70)*(t-x[0])/(x.at(-1)-x[0]),Y=y=>26+(H-58)*(max+pad-y)/(max-min+2*pad)
+ c.font='12px system-ui'; c.fillStyle='#506771';c.fillText(unit,6,14)
+ for(let i=0;i<=4;i++){const val=min+i*(max-min)/4,y=Y(val),xi=x[Math.round(i*(x.length-1)/4)]
+ c.fillText(f(val,max-min<.05?3:2),5,y+4);c.fillRect(X(xi),H-27,1,3)
+ c.fillText(f(xi,0),X(xi)-12,H-9);c.fillStyle='#e4ebeb';c.fillRect(50,y,W-62,1);c.fillStyle='#506771'}
+ c.fillText('ms',W-21,14)
+ series.forEach((s,j)=>{c.strokeStyle=colors[j];c.lineWidth=2.2;c.beginPath();s.forEach((v,i)=>c.lineTo(X(x[i]),Y(v)));c.stroke()})
+ if(index>=0){c.fillStyle='#245363';c.fillRect(X(x[index]),21,1,H-48);series.forEach((s,j)=>{c.fillStyle=colors[j];c.beginPath();c.arc(X(x[index]),Y(s[index]),3.4,0,Math.PI*2);c.fill()})}
+}
+const rows=a=>a.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')
+function sim(){
+ const name=$('site').value,arm=$('arm').value, times=data.curves[name][arm],i=+$('cursor').value
+ const list=data.brakes.filter(x=>x.site+'_'+x.mode===name),s=list.find(x=>x.arm===arm)
+ $('metrics').innerHTML=[['速度峰值',f(s.peak_speed,3)+' m/s'],['最大横移',f(s.lateral_mm,1)+' mm'],['回退量',f(s.reverse_mm,1)+' mm'],['达停稳判据',s.stable_ms+' ms']].map(x=>'<div class="stat">'+x[0]+'<strong>'+x[1]+'</strong></div>').join('')
+ graph('sim',times.map((_,j)=>20*j),[0,1,2].map(j=>times.map(t=>t[j])),'m/s',i)
+ $('moment').textContent=(i*20)+'–'+(20*i+20)+' ms　四轮垂直支撑'
+ $('load').innerHTML=['左前','右前','左后','右后'].map((k,j)=>{const a=times[i][j+3];return '<span style="background:linear-gradient(90deg,#acdcd2 '+Math.min(100,a/3)+'%,#eff5f3 0)">'+k+'　'+f(a,1)+' N</span>'}).join('')
+ $('note').textContent='前 80 ms，机身横向速度变化 '+f(s.dv_lateral,3)+' m/s，质心横向变化 '+f(s.dv_center,3)+' m/s。'
+ $('compare').innerHTML=rows(list.map(x=>[arms[x.arm],f(x.peak_speed,3),f(x.lateral_mm,1),f(x.reverse_mm,1),x.stable_ms]))
+}
+function real(){
+ const [kind,k]=$('signal').value.split('/'),n=data.names[kind].length,i=Number(k)+1
+ const block=data.samples[$('model').value+'_'+$('clip').value+'_'+kind],unit=kind==='leg'?'rad':'rad/s'
+ graph('real',block.map(r=>r[0]),[i,i+n].map(j=>block.map(r=>r[j])),unit)
+ $('error').textContent=block.length+' 个采样点 · 均方根误差 '+f(Math.sqrt(block.reduce((s,r)=>s+(r[i]-r[i+n])**2,0)/block.length),4)+' '+unit
+}
+function jobs(){
+ $('task').innerHTML=rows(data.jobs.filter(r=>r.site===$('room').value).map(r=>[r.bias+'°'+(r.arm==='lost'?' 断流':''),r.visits+'/3',r.mode==='drift'?r.lookback_ms+' ms':'—',r.outcome==='complete'?(r.request?'复核后完成':'完成'):'停车待查']))
+}
+options('site',Object.keys(data.curves).map(k=>[k,k.replace('_drift',' · 漂移').replace('_blind',' · 断流')]))
+$('site').value='P101_drift';options('arm',Object.entries(arms));options('model',Object.entries(arms));$('model').value='factory'
+options('clip',data.real.filter(r=>r.arm==='factory').map(r=>[r.clip,r.clip]))
+for(const [key,arr] of Object.entries(data.names))options('signal',arr.map((name,i)=>[key+'/'+i,name]))
+$('signal').value='wheel/2';options('room',data.jobs.filter(r=>r.arm==='light').map(r=>[r.site,r.site+' · '+r.label]));$('room').value='P114'
+for(const id of ['arm','site','cursor'])$(id).oninput=sim
+for(const id of ['signal','model','clip'])$(id).oninput=real
+$('room').oninput=jobs;sim();real();jobs();window.onresize=()=>{sim();real()}
+</script></html>

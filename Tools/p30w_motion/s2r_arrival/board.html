@@ -1,0 +1,89 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>P30W · 停车航向实验室</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f7;color:#15344c;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{max-width:1210px;margin:auto;padding:25px}header,.row,.control{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}h1,h2,p{margin:0}h1{font-size:clamp(23px,3vw,33px)}h2{font-size:19px}em{color:#087963;font:700 13px system-ui;letter-spacing:.09em}p,small{font-size:14px;color:#506679}.row{justify-content:flex-start;margin:14px 0}section,.tab{padding:17px;background:white;border:1px solid #d9e2e8;border-radius:13px;min-width:0}button,select{font:inherit;color:inherit;background:white;border:1px solid #c7d6de;cursor:pointer;border-radius:8px;padding:8px 12px;max-width:100%}button:hover{border-color:#007b71}button[aria-pressed=true],#play{color:white;background:#153b54;border-color:#153b54}#tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:16px}.tab{text-align:left;padding:10px 13px;font-weight:600}.tab span{display:block;font-size:13px;font-weight:400;opacity:.85;margin-top:2px}.grid{display:grid;grid-template-columns:1.43fr 1fr;gap:14px}svg{display:block;width:100%;height:clamp(340px,46vh,500px);margin:8px auto}.legend{text-align:center;font-size:13px;color:#52677a}.teal{font-weight:700;color:#007e70}.control input{min-width:60px;flex:1;accent-color:#017b6d}.control output{font-size:14px}.control{margin-top:12px}table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px}td,th{text-align:right;border-bottom:1px solid #e0e7eb;padding:8px 3px}th{font-weight:500;color:#536d7b}td:first-child,th:first-child{text-align:left}td button{font-weight:600;padding:5px 8px}#notes{padding:12px;border-radius:8px;background:#e9f7f2;margin:10px 0}#notes.alert{background:#fff2dc;color:#804208}.warn{color:#a04600;font-weight:600}.fig{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}.fig div{padding:10px;background:#f1f5f8;border-radius:8px}.fig b{font:700 20px ui-monospace,monospace;display:block}.tag{background:#e4eeef;padding:5px 9px;border-radius:6px;color:#145a62}#special{padding:12px 0;color:#825132;border-top:1px solid #dfe6ea}footer{padding-top:13px}details{overflow-wrap:anywhere;font-size:13px;color:#566c80}summary{cursor:pointer;padding:6px 0}#facts{font-size:14px}
+@media(max-width:910px){#tabs{grid-template-columns:repeat(3,1fr)}.grid{grid-template-columns:1fr}main{padding:12px}section{padding:12px}svg{height:345px}}
+@media(max-width:510px){.tab{padding:7px;font-size:13px}.tab span{font-size:11px}#tabs{gap:4px}.row{gap:5px}.row select{width:100%}#facts{width:100%}td button{font-size:12px;padding:5px}td,th{font-size:12px}svg{height:310px}.control output{width:100%;text-align:right}.fig b{font-size:17px}}
+</style>
+<main><header><div><em>P30W-C0-HW0D3　/　MUJOCO</em><h1>停车航向与巡检复盘</h1></div><div class="tag">168 张布局 · 离线仿真</div></header>
+<div id="tabs"></div>
+<div class="row"><select aria-label="地图" id="site"></select><button id="prev">上一张</button><button id="next">下一张</button><label><input type="checkbox" id="changed">仅看有中止的图</label><span id="facts"></span></div>
+<div class="grid"><section><header><h2 id="title"></h2><small id="size"></small></header>
+<svg id="map" role="img" aria-label="俯视图与轨迹"></svg>
+<div class="legend"><span class="teal">━ 已走路线</span>　┄ 轨迹全长　◯ 当前位置　H 返航点　1–3 巡检站</div>
+<div class="control"><button id="play">回放 ×20</button><input type="range" aria-label="回放时刻" id="time" min="0" step="1"><output id="stamp"></output></div></section>
+<section><header><h2>策略对照</h2><small>点选策略切换回放</small></header>
+<table><thead><tr><th>方法</th><th>整组完成</th><th>本图阶段</th><th>用时 s</th></tr></thead><tbody id="methods"></tbody></table>
+<div id="notes"></div><div class="fig" id="metrics"></div>
+<p id="why"></p><div id="special"></div>
+<details><summary>原始轨迹 SHA-256</summary><code id="sha"></code></details></section></div>
+<footer><p>位置上限 80 mm、航向上限 5°，余量已扣除观测不确定度。轨迹按约 0.5 秒抽样，回执进度跟随滑块，其余统计为整程结果。签收、到位、停稳和返航都满足才算完成。</p>
+<p>历史布局含训练图。新图两种地面复用相同 12 张布局。提案由脚本生成，图像与定位使用仿真输入，未部署真机。C 组长时序采用预设加速条件，真实时序重放无通行许可。</p></footer></main>
+<script>
+const {maps,sets,traces}=__RECORDS__
+const $=k=>document.getElementById(k),labels={P:'历史布局',F:'上批新图',B:'动力学复验',K:'新图 · 坡面',W:'新图 · 平面',C:'P11 · 补充'}
+const captions={P:'124 图 · SR9',F:'32 图 · SR9',B:'32 图 · fit1',K:'12 图 · SR9',W:'12 图 · SR9',C:'1 图 · C 时序'}
+const names={baseline:'接近校时',predict:'提前修正',hold:'持续补偿',pulse:'限时补偿'}
+const explain={complete:'签收及返航完成',drift_rotation:'停车偏转报警',drift_displacement:'停车位移报警',trace_end:'双摄时序用尽',geometry_outside_arrival:'到位检查超限'}
+let group,site,method,choices,rec,track,points,timer
+for(let g in labels){
+ const btn=document.createElement('button');btn.id='tab'+g;btn.className='tab'
+ btn.innerHTML=labels[g]+'<span>'+captions[g]+'</span>'
+ btn.onclick=()=>{$('changed').checked=false;selectGroup(g,site)}
+ $('tabs').append(btn)
+}
+function pause(){clearInterval(timer);timer=null;$('play').textContent='回放 ×20'}
+function selectGroup(g,s){
+ group=g
+ for(const j in labels)$('tab'+j).setAttribute('aria-pressed',j===g)
+ const keys=Object.keys(sets[g]).sort((a,b)=>+a.slice(1)- +b.slice(1))
+ const stopped=keys.filter(k=>Object.values(sets[g][k]).some(x=>!x.ok))
+ $('changed').disabled=!stopped.length
+ if(!stopped.length)$('changed').checked=false
+ choices=$('changed').checked?stopped:keys
+ $('site').replaceChildren(...choices.map(k=>new Option(k+'　'+maps[k].label+(stopped.includes(k)?' · 有中止':''),k)))
+ $('facts').textContent='显示 '+choices.length+' / '+keys.length+' 张'
+ choose(choices.includes(s)?s:choices[0],method||'pulse')
+}
+function update(i){
+ const [ms,x,y]=track[i]
+ $('time').value=i
+ $('stamp').textContent=(ms/1000).toFixed(2)+' / '+(track.at(-1)[0]/1000).toFixed(1)+' s'
+ $('progress').textContent=rec.a.filter(v=>v<=ms).length+' / '+rec.q
+ $('line').setAttribute('points',points.slice(0,i+1).join(' '));$('pos').setAttribute('cx',x/1000);$('pos').setAttribute('cy',-y/1000)
+}
+function choose(s,v){
+ pause();site=s;const x=sets[group][s];method=x[v]?v:'pulse';rec=x[method];track=traces[rec.t]
+ const m=maps[s],[w,h]=m.size
+ $('site').value=s;$('title').textContent=s+'　'+m.label;$('size').textContent=w+' × '+h+' m'
+ $('methods').replaceChildren()
+ for(const k in names){
+  const a=x[k];if(!a)continue
+  const row=document.createElement('tr'),all=Object.values(sets[group])
+  row.innerHTML='<td><button aria-pressed="'+(k===method)+'">'+names[k]+'</button></td><td>'+all.filter(one=>one[k].ok).length+' / '+all.length+'</td><td class="'+(a.ok?'':'warn')+'">'+a.a.length+' / '+a.q+'</td><td>'+(traces[a.t].at(-1)[0]/1000).toFixed(1)+'</td>'
+  row.querySelector('button').onclick=()=>choose(s,k);$('methods').append(row)
+ }
+ $('notes').className=rec.ok?'':'alert'
+ $('notes').textContent=names[method]+' · '+explain[rec.why]+'　签收 '+rec.s+' / 3'
+ const fields=[['当前回执','<b id="progress"></b>'],['结束时距起点','<b>'+rec.home.toFixed(1)+' mm</b>'],['最小航向余量','<b>'+(rec.angle===null?'未测':rec.angle.toFixed(3)+'°')+'</b>'],['最小位置余量','<b>'+(rec.pos===null?'未测':rec.pos.toFixed(2)+' mm')+'</b>']]
+ $('metrics').innerHTML=fields.map(a=>'<div><small>'+a[0]+'</small>'+a[1]+'</div>').join('')
+ $('sha').textContent=rec.t
+ $('why').textContent=(rec.fresh?'本次从头仿真。':method==='baseline'?'引用封存基准。':'逐拍核验未触发，复用基准。')+({none:'',hold:'首次变化出现在零速阶段的轮端前馈。',predict:'首次变化出现在停车前的航向指令。'})[rec.changed]
+ $('special').textContent=({P04:'长停压力测试中，限时补偿比正常任务多停 100 ms 就出现偏转报警。',P11:'原时序在 529.4 秒用尽。C 的长短组前 26,470 拍一致，长组完成需用到第 6,160 对。两组分开计分。',P119:'持续补偿使原先通过的任务出现位移报警。限时版未触发，复用原轨迹。'})[s]||m.challenge
+ points=track.map(p=>p[1]/1000+','+(-p[2]/1000))
+ $('map').setAttribute('viewBox',[-.4,-h-.4,w+.8,h+.8].join(' '))
+ $('map').innerHTML='<defs><pattern id="grid" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M0 1V0H1" fill="none" stroke="#c4d6da" stroke-width=".02"/></pattern></defs><rect y="'+(-h)+'" width="'+w+'" height="'+h+'" fill="url(#grid)" stroke="#a7bfca" stroke-width=".04"/>'+
+ m.boxes.map(([l,b,r,t])=>'<rect x="'+l+'" y="'+(-t)+'" width="'+(r-l)+'" height="'+(t-b)+'" fill="#415e72"/>').join('')+
+ '<polyline fill="none" stroke="#89a9b7" stroke-dasharray=".14 .07" stroke-width=".05" points="'+points.join(' ')+'"/><polyline id="line" fill="none" stroke="#008675" stroke-width=".065" stroke-linejoin="round"/>'+
+ [m.start,...m.points].map(([x,y],i)=>'<circle cx="'+x+'" cy="'+(-y)+'" fill="#13344d" r=".24"/><text x="'+x+'" y="'+(.09-y)+'" font-size=".25" fill="white" text-anchor="middle">'+(i||'H')+'</text>').join('')+
+ '<circle id="pos" fill="none" stroke="#eb762a" stroke-width=".08" r=".29"/>'
+ $('time').max=track.length-1;update(track.length-1)
+}
+$('site').onchange=e=>choose(e.target.value,method)
+$('changed').onchange=()=>selectGroup(group,site)
+$('time').oninput=e=>{pause();update(+e.target.value)}
+for(let [k,n] of [['prev',-1],['next',1]])$(k).onclick=()=>choose(choices[(choices.indexOf(site)+n+choices.length)%choices.length],method)
+$('play').onclick=()=>{if(timer)return pause();let i=+$('time').value;if(i===track.length-1)update(i=0)
+ $('play').textContent='暂停';timer=setInterval(()=>{update(++i);if(i===track.length-1)pause()},25)}
+selectGroup('P','P04')
+</script></html>

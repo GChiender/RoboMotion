@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>P30W · 多时延巡检对照</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--bg:#f3f5f3;--ink:#102d36;--muted:#53666e;--line:#d1dcd9;--teal:#08675d;--warn:#92400c;--light:#fdf0da}
+body{margin:0;font:15px/1.52 system-ui,sans-serif;font-variant-numeric:tabular-nums;background:var(--bg);color:var(--ink)}
+header{background:#112f39;color:#f6f6ef}
+main,header>div{max-width:1260px;margin:auto;padding:0 30px}
+header>div,.row,.buttons,.head,.time,.tag,.side-title,.legend,.nav{display:flex;align-items:center;gap:10px}
+header>div,.row,.head,.side-title{justify-content:space-between}
+header>div{height:54px;font-size:14px}
+header b{letter-spacing:.04em}header span{color:#cde4e2;font-size:13px}
+header svg{vertical-align:middle;margin-right:8px}
+h1,h2,p,figure{margin:0}
+h1{font-size:clamp(25px,2.45vw,32px);font-weight:720;letter-spacing:.015em}
+h2{font-size:18px;font-weight:670}
+.head{margin:21px 0 17px}.head p{margin-top:2px}
+.muted,p,small{color:var(--muted);font-size:13px}
+.metric{display:flex;gap:18px;align-items:center}
+.metric>span{padding-left:18px;border-left:1px solid #c2cfcc;display:flex;flex-direction:column}
+.metric b{font-size:24px;line-height:1.23}
+.green{color:var(--teal)}.orange{color:var(--warn)}
+button,select{font:inherit;color:inherit;background:white;border:1px solid #c2d0cd;border-radius:8px;cursor:pointer;padding:7px 11px;min-height:38px}
+button:hover,select:hover{border-color:#047e71;background:#eef6f2}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #de7e21;outline-offset:1px}
+.nav{padding:14px 0;border-top:1px solid var(--line);gap:8px}
+.nav select{font-weight:650;flex:0 1 338px;min-width:0}
+.nav button{min-width:42px;line-height:1}
+.nav span:last-child{margin-left:auto;color:var(--muted);font-size:14px}
+.label{background:#dcefe6;color:#096250;padding:4px 10px;border-radius:6px;white-space:nowrap;font-size:13px;display:inline-block}
+.label.bad,.bad{background:var(--light);color:var(--warn)}
+.panels{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(350px,1fr);gap:18px}
+article,aside{background:white;padding:17px;border-radius:15px;border:1px solid var(--line);min-width:0}
+.legend{justify-content:space-between;flex-wrap:wrap;margin-bottom:11px}
+#map{display:block;border-radius:9px;width:100%;background:#102e38}
+#clock{min-width:24px;flex:1;accent-color:var(--teal);height:26px}
+.time{margin-top:10px;gap:9px}
+.time button{font-size:13px;flex-shrink:0}
+#stamp{font:15px/1.2 ui-monospace,monospace;font-weight:650;white-space:nowrap;min-width:78px;text-align:right}
+#guide{padding:5px 0}.side-title{margin:1px 0 10px}
+#series{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#series button{display:flex;flex-direction:column;gap:5px;align-items:flex-start;padding:10px 9px;text-align:left;font-size:13px}
+#series button[aria-pressed=true]{background:#f0f6f4;box-shadow:inset 0 0 0 1px #11655d;border-color:#11655d}
+#series em{font-style:normal;font-weight:700;font-size:16px;white-space:nowrap;display:flex;align-items:center;gap:5px}
+#series i{width:9px;height:9px;display:inline-block;border-radius:50%}
+#series .label{padding:2px 5px;font-size:12px}
+#series strong{font-size:17px;font-weight:620}
+#notice{padding:9px 10px;margin:12px 0 17px;border-radius:7px;font-size:14px;overflow-wrap:anywhere}
+#notice:not(.bad){background:#edf3f1;color:var(--teal)}
+#photos{display:grid;gap:8px}
+#photos>button,#photos>.none{display:flex;align-items:center;gap:13px;text-align:left;width:100%;padding:7px 10px;min-height:85px}
+#photos>.none{border:1px dashed #bfcac9;border-radius:9px;color:var(--muted)}
+#photos img{display:block;width:34%;max-width:121px;border-radius:3px;image-rendering:pixelated}
+#photos button[aria-pressed=true]{background:#ecf7f4;box-shadow:inset 0 0 0 1px #14675e;border-color:#14675e}
+#photos span{display:block;font-size:13px}#photos b{display:block;font-size:14px;margin-bottom:3px}
+#photos small{display:block}.empty{font-weight:650;color:var(--muted)}
+#curve{display:block;width:100%;height:66px;margin:5px 0;cursor:crosshair}
+#compare{border-top:1px solid var(--line);padding-top:12px;margin-top:6px}
+#compare .row{gap:4px;align-items:center;font-size:14px}
+#detail{margin-top:2px;display:flex;align-items:center;gap:2px 16px;flex-wrap:wrap}#detail span{white-space:nowrap}
+#peak{min-height:33px;font-size:13px;line-height:1.3;padding:5px 9px}
+#peak:disabled{color:#476067;background:#f3f7f7;cursor:default;border-color:transparent}
+#compare .muted{margin-top:3px}
+#dir{margin:22px 0 12px}
+#list{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+#list button{min-width:0;padding:4px 0;font-size:14px}
+#list button.bad{border-color:#e7bf89}
+#list button[aria-pressed=true]{background:#183d48;color:white;border-color:#183d48}
+footer{padding:17px 0 24px;margin-top:21px;border-top:1px solid var(--line)}
+footer p+p{margin-top:5px}
+@media(max-width:910px){
+ main,header>div{padding:0 16px}
+ .panels{grid-template-columns:1fr;gap:12px}
+ .head{flex-wrap:wrap;gap:12px}.metric>span:first-child{padding-left:0;border:none}
+ .nav{flex-wrap:wrap}.nav select{flex:1 1 calc(100% - 111px)}.nav span:last-child{margin-left:auto}
+ #list{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:540px){
+ main,header>div{padding:0 12px}header>div{height:48px}header span,.nav span:last-child{font-size:12px}
+ .head{margin:15px 0}.metric{gap:12px}.metric>span{padding-left:12px}.metric b{font-size:20px}
+ article,aside{padding:12px}.time{gap:4px}.time button{padding:4px 7px}
+ #series button{padding:8px 5px}#series{gap:4px}#series em{font-size:14px}#series strong{font-size:15px}
+ #photos>button{gap:7px;padding:6px}#photos img{width:30%}h2{font-size:16px}
+ #compare .row{flex-wrap:wrap}#photos span,#photos b{font-size:12px}#series small{font-size:12px}#stamp{font-size:14px}.legend{gap:2px}
+}
+</style>
+<header><div><b><svg width="26" height="24" viewBox="0 0 26 24" aria-hidden="true"><path d="M3 18 L10 6 L23 12 L16 21 Z" fill="none" stroke="#68e2bc" stroke-width="2"/><circle cx="10" cy="6" r="4" fill="#68e2bc"/><circle cx="23" cy="12" r="3" fill="#f9c05e"/></svg>P30W 巡检实验室</b><span>MuJoCo　/　离线仿真</span></div></header>
+<main>
+<div class="head"><div><h1>新布局巡检对照</h1><p>同一张地图，同一份工单，三种轮轴额外时延</p></div>
+<div class="metric"><span><small>地图总数</small><b id="total"></b></span><span><small>三组通过</small><b class="green" id="pass"></b></span><span><small>待复核</small><b class="orange" id="review"></b></span></div></div>
+<div class="nav"><button id="prev" aria-label="上一张地图">←</button><select id="room" aria-label="选择巡检地图"></select><button id="next" aria-label="下一张地图">→</button><span id="status" class="label" role="status"></span><span id="mode"></span></div>
+<div class="panels">
+<article>
+<div class="legend"><h2>同一时刻的机身位置</h2><small id="metric"></small></div>
+<svg id="map" viewBox="0 0 720 442" role="img" aria-label="巡检场地、实算路线和三个站点"></svg>
+<div class="time"><button id="first">起点</button><input type="range" id="clock" aria-label="共同仿真时刻" min="20" step="20"><output id="stamp" for="clock"></output><button id="full">终点</button></div>
+<p id="guide">方框标记起点，数字标记站点。实线表示所选组走过的路线。各组记录结束后，机身位置留空。</p>
+<div id="compare">
+<div class="row"><b>与 0 ms 组的位置差</b><button id="peak">转到最大差值</button></div>
+<svg id="curve" viewBox="0 0 660 72" preserveAspectRatio="none" aria-label="两组相对于原时序的平面距离变化" role="img"></svg>
+<p id="detail" aria-live="off"></p>
+<p class="muted">在相同仿真时刻比较平面距离。不同组的行进进度可能不同，位置差不等于返航误差。</p>
+</div></article>
+<aside>
+<div class="side-title"><h2>时延组</h2><small>点击切换，保留当前时刻</small></div>
+<div id="series" aria-label="选择额外时延"></div>
+<div id="notice"></div>
+<div class="side-title"><h2 id="photoTitle">三站取证</h2><small>点击照片跳到拍照时刻</small></div>
+<div id="photos"></div>
+</aside></div>
+<div class="row" id="dir"><h2>全部工单</h2><small>浅橙色工单需要复核</small></div>
+<nav id="list" aria-label="工单列表"></nav>
+<footer><p>本页只读取离线记录。混合架构与 GPTAgent 的提案均来自固定脚本。工单通过要求三组共同达标。</p>
+<p>位置按仿真记录每 20 毫秒取值，画面坐标四舍五入至毫米。曲线基于毫米坐标，分段保留高点。下方标注的峰值按原始坐标计算。返航定位和签收位置取自定位估计，标注“仿真”的数值由物理引擎的位姿计算。合成图像及接点信号未经实机验证。</p></footer>
+</main>
+<script id="evidence" type="application/json">@@PAYLOAD@@</script>
+<script>
+const $=id=>document.getElementById(id), data=JSON.parse($('evidence').textContent);
+const color=['#d8e1eb','#39e6b6','#ffb653'], ink=['#607488','#087960','#ae570d'];
+const ns='http://www.w3.org/2000/svg';
+function shape(root,tag,attrs,text){
+ const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);
+ if(text!==undefined)e.textContent=text;root.append(e);return e
+}
+function tag(root,node,txt,cls){
+ const e=document.createElement(node);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;
+ root.append(e);return e;
+}
+function sec(ms){return (ms/1000).toFixed(2)+' s'}
+function mm(n){return n==null?'—':n.toFixed(2)+' mm'}
+function decode(text){
+ const raw=atob(text),a=new Int16Array(raw.length/2);
+ for(let i=0;i<a.length;i++)a[i]=raw.charCodeAt(i*2)+256*raw.charCodeAt(i*2+1);
+ return a
+}
+const clock=$('clock'),room=$('room'),list=$('list'),map=$('map'),series=$('series'),pics=$('photos'),chart=$('curve');
+let idx=0,sel=1,item,runs,xy,draw,move,cursor,lines,current,tmax;
+const pixel=(j,k)=>draw(xy[j][2*k]/1000,xy[j][2*k+1]/1000);
+function separation(j,k){
+ const a=xy[j],b=xy[0];if(k*2>=Math.min(a.length,b.length))return null;
+ return Math.hypot(a[2*k]-b[2*k],a[2*k+1]-b[2*k+1])
+}
+function track(j,k){
+ const p=[];
+ for(let i=0;i<k;i+=10)p.push(pixel(j,i));
+ p.push(pixel(j,k));return p.map(v=>v.map(x=>x.toFixed(2)).join(',')).join(' ')
+}
+function drawMap(){
+ const [w,h]=item.area,z=Math.min(680/w,402/h),ox=(720-w*z)/2,oy=(442-h*z)/2;
+ draw=(x,y)=>[ox+x*z,442-oy-z*y];
+ map.replaceChildren();
+ const pat=shape(shape(map,'defs',{}),'pattern',{id:'grid',x:ox,y:oy,width:z,height:z,patternUnits:'userSpaceOnUse'});
+ shape(pat,'path',{d:'M '+z+' 0 H 0 V '+z,stroke:'#34515a',fill:'none'});
+ shape(map,'rect',{x:ox,y:oy,width:w*z,height:h*z,fill:'url(#grid)',stroke:'#8daeb7'});
+ item.boxes.forEach(([x,y,X,Y])=>{
+  const [l,t]=draw(x,Y);shape(map,'rect',{x:l,y:t,width:(X-x)*z,height:(Y-y)*z,rx:2,fill:'#436270',stroke:'#87a3ac'})
+ });
+ lines=runs.map((r,j)=>shape(map,'polyline',{points:track(j,r.count-1),stroke:color[j],fill:'none','stroke-width':1.6,'stroke-dasharray':'5 4',opacity:.60}));
+ current=shape(map,'polyline',{id:'current',stroke:color[sel],fill:'none','stroke-width':4,'stroke-linejoin':'round'});
+ const [x0,y0]=draw(...item.start);
+ shape(map,'rect',{x:x0-12,y:y0-12,width:24,height:24,stroke:'white',fill:'none','stroke-width':2});
+ item.points.forEach(([x,y],i)=>{
+  const [a,b]=draw(x,y);
+  shape(map,'circle',{cx:a,cy:b,r:14,fill:'#fcf3d9',stroke:'#102e38','stroke-width':2});
+  shape(map,'text',{x:a,y:b+5,'text-anchor':'middle',fill:'#102e38','font-size':16,'font-weight':700},i+1)
+ });
+ move=runs.map((r,j)=>shape(map,'circle',{id:'pin'+j,r:5,'stroke-width':2,stroke:'#102e38',fill:color[j]}));
+ $('metric').textContent=w+' × '+h+' m　·　'+item.boxes.length+' 个障碍物';
+}
+function chartLines(){
+ chart.replaceChildren();
+ const max=Math.max(1,...runs.map(r=>r.peak));
+ for(const y of [7,35,63])shape(chart,'line',{x1:0,x2:660,y1:y,y2:y,stroke:'#e0e7e6'});
+ for(const j of [1,2]){
+  const len=runs[j].sharedMs/20,bins=Math.max(1,Math.ceil(len/650)),trace=[];
+  for(let a=0;a<len;a+=bins){
+   let i=a,v=separation(j,a);
+   for(let b=a+1;b<Math.min(a+bins,len);b++){const d=separation(j,b);if(d>v){v=d;i=b}}
+   trace.push((660*(i+1)*20/tmax).toFixed(2)+','+(63-56*v/max).toFixed(2))
+  }
+  shape(chart,'polyline',{points:trace.join(' '),stroke:ink[j],fill:'none','stroke-width':1.7})
+ }
+ cursor=shape(chart,'line',{y1:1,y2:70,stroke:'#1b3540','stroke-width':1.5});
+}
+function seek(ms){
+ clock.value=Math.min(Math.max(20,Math.round(ms/20)*20),tmax);
+ const t=+clock.value,k=t/20-1;
+ $('stamp').textContent=sec(t);
+ current.setAttribute('points',track(sel,Math.min(k,runs[sel].count-1)));
+ runs.forEach((r,j)=>{
+  const visible=t<=r.end;
+  move[j].style.display=visible?'':'none';
+  if(visible){const [x,y]=pixel(j,k);move[j].setAttribute('cx',x);move[j].setAttribute('cy',y)}
+  const d=separation(j,k);
+  $('dist'+j).textContent=!visible?'记录已结束':d===null?'无共同时刻':j===0?'比较基准':'相差 '+Math.round(d)+' mm'
+ });
+ cursor.setAttribute('x1',660*t/tmax);cursor.setAttribute('x2',660*t/tmax);
+ [...pics.querySelectorAll('button')].forEach(b=>b.setAttribute('aria-pressed',+b.dataset.ms===t));
+}
+function choose(j){
+ sel=j;
+ const r=runs[j];
+ [...series.children].forEach((el,i)=>{
+  const active=i===sel;el.setAttribute('aria-pressed',active);
+  lines[i].setAttribute('opacity',active ? .75 : .4);
+  move[i].setAttribute('r',active?7:5);
+  move[i].setAttribute('stroke',active?'#fff':'#102e38')
+ });
+ map.append(move[sel]);current.setAttribute('stroke',color[j]);
+ $('photoTitle').textContent=r.arm+' ms 组取证';
+ const status=item.rejected.includes(r.arm),notice=$('notice');
+ notice.className=status?'bad':'';
+ const reasons=[r.complete?'已完成':'未完成（'+r.reason+'）',r.approvals+'/3 站签收',r.missing+' 帧未知',sec(r.end).replace(' ','\u00a0')];
+ if(status)reasons.push('本组待复核');
+ notice.textContent=reasons.join('　');
+ pics.replaceChildren();
+ for(let k=1;k<=3;k++){
+  const p=r.photos.find(s=>s.id===k);
+  if(!p){tag(pics,'div','第 '+k+' 站　无取证记录','none');continue}
+  const b=tag(pics,'button'),image=tag(b,'img');
+  image.src='data:image/png;base64,'+p.image;image.alt=item.site+' 第 '+k+' 站仿真画面';
+  b.dataset.ms=p.ms;b.onclick=()=>seek(p.ms);
+  const info=tag(b,'span');
+  tag(info,'b','第 '+k+' 站 · '+sec(p.ms));
+  tag(info,'span',(p.ok?'已签收':'未签收')+'　'+mm(p.pos),p.ok?'green':'orange');
+  if(p.truth!==null)tag(info,'small','仿真 '+mm(p.truth)+(p.angle===null?'':' · '+p.angle.toFixed(2)+'°'),p.reached?'':'orange');
+  tag(info,'small','等候漂移 '+mm(p.drift))
+ }
+ const peak=$('peak'),focus=sel||1;
+ peak.textContent='转到 '+runs[focus].arm+' ms 组峰值';
+ peak.onclick=()=>seek(runs[focus].peakMs);
+ $('detail').replaceChildren();
+ [1,2].forEach((i,n)=>{
+  const v=runs[i];const span=tag($('detail'),'span',v.arm+' ms 组峰值 '+mm(v.peak)+' · '+sec(v.peakMs));
+  span.style.color=ink[i]
+ });
+ seek(+clock.value);
+}
+function show(index){
+ idx=(index+data.length)%data.length;
+ item=data[idx];runs=item.runs;xy=runs.map(r=>decode(r.record));tmax=Math.max(...runs.map(r=>r.end));
+ room.value=String(idx);clock.max=tmax;clock.value=tmax;
+ [...list.children].forEach((el,k)=>el.setAttribute('aria-pressed',idx===k));
+ $('mode').textContent=item.mode==='gpt'?'GPTAgent · 离线提案':'混合架构 · 离线提案';
+ $('status').textContent=item.passed?'三组通过':'待复核　'+item.rejected.join(' / ')+' ms';
+ $('status').className=item.passed?'label':'label bad';
+ drawMap();chartLines();
+ series.replaceChildren();
+ runs.forEach((r,i)=>{
+  const button=tag(series,'button'),title=tag(button,'em');
+  tag(title,'i').style.background=ink[i];tag(title,'span',r.arm+' ms');
+  const rejected=item.rejected.includes(r.arm);
+  tag(button,'span',rejected?'待复核':'已通过',rejected?'label bad':'label');
+  tag(button,'small','返航定位偏差');
+  tag(button,'strong',mm(r.home));
+  if(r.trueHome!==null)tag(button,'small','仿真 '+mm(r.trueHome));
+  tag(button,'small','').id='dist'+i;
+  button.onclick=()=>choose(i)
+ });
+ const bad=runs.findIndex(r=>item.rejected.includes(r.arm));
+ choose(bad<0?1:bad);
+ seek(runs[sel].end);
+}
+const ok=data.filter(d=>d.passed).length;
+$('total').textContent=data.length;$('pass').textContent=ok;$('review').textContent=data.length-ok;
+data.forEach((record,i)=>{
+ room.add(new Option(record.site+'　'+record.title,i));
+ const button=tag(list,'button',record.site,record.passed?'':'bad');
+ button.onclick=()=>show(i);button.title=record.title+(record.passed?' · 三组通过':' · 待复核')
+});
+room.onchange=()=>show(+room.value);clock.oninput=()=>seek(+clock.value);
+$('first').onclick=()=>seek(20);$('full').onclick=()=>seek(tmax);
+chart.onclick=e=>{const b=chart.getBoundingClientRect();seek(tmax*(e.clientX-b.left)/b.width)};
+$('prev').onclick=()=>show(idx-1);$('next').onclick=()=>show(idx+1);
+show(Math.max(0,data.findIndex(d=>!d.passed)));
+</script></html>

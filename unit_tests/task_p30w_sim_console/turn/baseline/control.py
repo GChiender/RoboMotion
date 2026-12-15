@@ -1,0 +1,66 @@
+"""Pacing uses host time. Dynamics and watchdog logic use the original 20 ms ticks."""
+
+RATES = (0.5, 1, 2, 4, 8, 16)
+SPEEDS = (0.15, 0.25, 0.35)
+ZERO = (0.0, 0.0, 0.0)
+
+
+def vector(key, speed):
+    if type(speed) not in (float, int) or speed not in SPEEDS:
+        raise ValueError("speed")
+    if not isinstance(key, str) or key not in ("w", "a", "s", "d", "q", "e"):
+        raise ValueError("direction")
+    return (
+        speed * ((key == "w") - (key == "s")),
+        speed * ((key == "a") - (key == "d")),
+        2 * speed * ((key == "q") - (key == "e")),
+    )
+
+
+class Gate:
+    def __init__(self):
+        self.run = False
+        self.rate = 1
+        self.pending = 0
+        self.next = self.alive = self.until = 0.0
+        self.command = ZERO
+
+    def update(self, op, now, *, value=None, key=None):
+        if op == "rate":
+            if type(value) not in (float, int) or value not in RATES:
+                raise ValueError("rate")
+            self.rate = value
+        elif op == "play":
+            self.next = now
+            self.run = True
+        elif op == "drive":
+            self.command = vector(key, value)
+            self.until = now + 0.35
+            if not self.run:
+                self.next = now
+            self.run = True
+        elif op == "zero":
+            self.command = ZERO
+        elif op in ("pause", "step"):
+            self.run = False
+            self.pending = int(op == "step")
+            self.command = ZERO
+        elif op != "heartbeat":
+            raise ValueError("operation")
+        self.alive = now
+
+    def request(self, now):
+        return self.command if self.run and now < self.until else ZERO
+
+    def permit(self, now):
+        if now - self.alive > 2:
+            self.update("pause", now)
+        if not self.run:
+            if not self.pending:
+                return False
+            self.pending = 0
+            return True
+        if now < self.next:
+            return False
+        self.next = max(self.next + 0.02 / self.rate, now - 0.02)
+        return True

@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>P30W 横移首动对照</title>
+<style>
+:root{--ink:#173341;--teal:#00756c;--muted:#537080;--border:#d6e3e7;--warn:#a64425}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#f0f5f6;font:14px/1.55 system-ui,"Noto Sans SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1280px;padding:26px 26px 40px;margin:auto}
+h1,h2,h3,p{margin:0}h1{font-size:27px;letter-spacing:.02em}h2{font-size:18px}h3{font-size:15px}small,.note,footer{font-size:13px;color:var(--muted)}header,.line,.start,.picks,.legend,.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{margin-bottom:18px}header p{font-size:12px;letter-spacing:.09em;color:var(--muted)}.line{justify-content:flex-start}
+.icon{padding:9px 11px;border-radius:12px;background:var(--ink);color:#95ddcc;display:flex}
+.badge{font-size:13px;background:#e0ebee;border-radius:8px;padding:6px 11px}
+#models{display:grid;gap:12px;grid-template-columns:repeat(3,1fr)}
+button,select{font:inherit;color:inherit;background:white;border:1px solid var(--border);padding:7px 13px;border-radius:8px;cursor:pointer;min-width:0}
+button:hover,select:hover{border-color:var(--teal)}button:focus-visible,select:focus-visible{outline:3px solid #008b8b;outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+#models button{padding:13px 18px;text-align:left;border-radius:14px}#models b{font-size:15px}#models strong{font-weight:650;font-size:23px}#models span{display:block;font-size:13px;color:var(--muted)}
+#models button[aria-pressed=true] span{color:#d5e9eb}#models button[aria-pressed=true] strong{color:#91e8d5}
+.toolbar{margin:20px 0 12px}.picks{gap:6px;justify-content:flex-start}.picks button[aria-pressed=true]{background:#00756c;border-color:#00756c}
+.layout{display:grid;grid-template-columns:1.14fr 1fr;gap:14px;margin-bottom:14px}
+article{background:white;border:1px solid var(--border);padding:18px 20px 16px;border-radius:16px;min-width:0}
+h2 em{font-style:normal;font-size:12px;color:var(--teal);padding-right:10px;vertical-align:2px}
+.legend{justify-content:flex-start;gap:8px;margin:11px 0}
+.legend span,.tag{padding:3px 8px;border-radius:6px;font-size:12px;font-weight:500;white-space:nowrap}
+.within{color:#02695e;background:#d8f5ee}.uncertain{background:#fff1cc;color:#79540a}.outside{background:#fff0e7;color:#9a4022}.unknown{background:#e6edf1;color:#445967}
+#initial{padding:10px 13px;margin-top:12px;background:#f1f6f7;border-radius:9px}#initial>div{display:flex;justify-content:space-between;gap:3px;flex-wrap:wrap}#initial small{display:block}#initial strong{font-size:17px}.grid{display:grid;grid-template-columns:1fr repeat(4,1.55fr);gap:6px;margin:13px 0;align-items:center}
+.grid span{font-size:13px;text-align:center;color:#496878}.grid button{font-size:16px;font-weight:600;min-height:49px;padding:6px 1px;border:2px solid transparent}
+.grid button:hover,.grid button.pick{border-color:#174357}.grid button.pick{box-shadow:inset 0 0 0 2px white}
+#axisHeading{background:#edf5f6;padding:7px 11px;border-radius:8px;font-weight:650}
+.graph{position:relative;display:grid;grid-template-columns:82px 1fr 85px;align-items:center;gap:8px;margin:17px 0}
+.rail{height:7px;background:#e5eef1;border-radius:5px;position:relative}.bar{height:100%;border-radius:8px;background:#778f9d;display:block}
+.rail i{position:absolute;top:-6px;bottom:-6px;border-left:1px dashed #617b8e}
+.graph b{text-align:right;font-size:15px}.graph mark{font:inherit;border-radius:5px;background:#dff4f0;color:var(--teal);padding:2px 5px}
+table{width:100%;border-collapse:collapse;text-align:right;font-size:14px;white-space:nowrap}
+td,th{padding:7px 4px;border-bottom:1px solid #e0ebee}th{font-size:12px;color:#526e7d;font-weight:500}td:first-child,th:first-child{text-align:left}tr:last-child td{border-bottom:0}
+tr.chosen,.current{background:#edf8f6}tr.chosen>td:first-child,.current{font-weight:650;color:#065b52}.note{margin-top:10px}.legend+p{margin-top:6px}
+#metrics td small{display:inline-block;margin-left:6px}.bad{color:#a23c1d;font-weight:650}.good{color:#007168}
+#trends{margin:8px 0}article+article{min-width:0}
+details{background:white;border:1px solid var(--border);border-radius:12px;padding:14px 20px;margin-top:14px}summary{cursor:pointer;font-weight:600}details .line{margin:12px 0}footer{padding:14px 4px}
+@media(max-width:1050px){.layout{grid-template-columns:1fr}#models button{padding:10px 13px}#models .line{gap:4px}.graph{margin:13px 0}}
+@media(max-width:700px){
+ main{padding:16px 12px}h1{font-size:22px}.badge{font-size:12px}header{gap:9px}
+ #models{gap:5px}#models button{padding:7px 6px;border-radius:10px}#models span{font-size:11px;line-height:1.6}#models b{font-size:13px}#models strong{font-size:17px;display:block;white-space:nowrap}#models .start{display:block}
+ .toolbar{margin-top:13px;gap:8px}.picks{display:grid;width:100%;grid-template-columns:repeat(4,1fr);gap:4px}.picks button{padding:7px 1px;font-size:12px}
+ article,details{padding:13px 10px;border-radius:12px}
+ h2{font-size:16px}h2 em{padding-right:6px}.note,small,footer{font-size:12px}
+ .legend{gap:4px}.legend span,.tag{padding:2px 5px;font-size:11px}
+ .grid{gap:4px;grid-template-columns:1fr repeat(4,1.55fr)}.grid button{font-size:13px;min-height:43px}.grid span{font-size:12px}
+ .graph{grid-template-columns:64px 1fr 64px;font-size:13px;gap:4px}.graph b{font-size:13px}#axisHeading{font-size:12px}
+ table,th{font-size:12px}td,th{padding:6px 2px}#metrics td small{display:block;margin-left:0;font-size:11px}
+ td:first-child>small{display:block}select{font-size:13px;padding:6px}
+}
+@media(max-width:380px){.grid button{font-size:12px}.legend span,.tag{padding:2px 4px}table,th{font-size:11px}}
+</style></head>
+<body><main>
+<header><div class="line"><div class="icon"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 17h7l4-11 5 20 4-14 3 5h5"/><path d="M3 28h26" opacity=".45"/></svg></div><div><h1>横移首动与轮速保持</h1><p>P30W-C0-HW0D3　 /　 C 场实录 × MuJoCo</p></div></div><div class="badge">同场开发复验　·　未通过实机迁移验收</div></header>
+<div id="models" aria-label="模型选择"></div>
+<div class="toolbar"><div class="picks" id="clips"></div><small id="scope"></small></div>
+<div class="layout">
+<article>
+<div class="start"><h2><em>01</em>16 轴启动时差</h2><small>仿真 − 实机　/　ms</small></div>
+<div id="counts" class="legend"></div>
+<div id="matrix" class="grid"></div>
+<p class="note">负值表示仿真先动。点击数字查看对应关节的差值区间。只有整段差值区间落在 ±4 ms 内才计入通过。</p><div id="initial"></div>
+</article>
+<article>
+<div class="start"><h2><em>02</em>首动时间对照</h2><button id="reset">查看轮组</button></div>
+<div class="start" style="margin-top:8px"><span id="axisHeading"></span><small>首个非零 SE2 后 · ms</small></div>
+<div id="bars"></div>
+<table id="detail"></table>
+<p class="note" id="edgeHint"></p>
+</article>
+</div>
+<article id="metrics">
+<div class="start"><h2><em>03</em>动作误差 <small>RMSE</small></h2><select id="window" aria-label="动作区间">
+<option value="post">起动至收尾</option><option value="entry">前 300 ms</option><option value="active">持续运动</option><option value="stop">归零后</option></select></div>
+<div id="trends"></div>
+<p id="summary" class="note"></p>
+</article>
+<details id="pre">
+<summary>仅看轮 KD 切换前的四轮响应</summary>
+<div class="line"><label for="threshold">轮速门槛</label><select id="threshold"><option value="0.05">0.05 rad/s</option><option value="0.1">0.10 rad/s</option><option value="0.2">0.20 rad/s</option></select><small id="strictLabel"></small></div>
+<table id="prior"></table><p class="note">各模型使用实机与该模型较早的一次 KD 切换作截止。未过线只表示该窗口内没有确认边沿，缺失值不计为零。</p>
+</details>
+<footer>四段均来自既有记录。两次左移用于选参，两次右移用于同场复验。衰减方案在看过固定版结果后追加。三种模型共享同段 SE2 指令，起动前初始化，此后不回注实机反馈。时间按板端关节采样时刻对仿真零阶保持。<div id="sources"></div></footer>
+</main>
+<script>
+const d=@@DATA@@,names=['SR9 原版','固定摩擦','速度衰减'],legs=['左前','右前','左后','右后'],parts=['髋轴','大腿','小腿','轮轴']
+const statuses={within:'达标',outside:'超限',uncertain:'跨界',unknown:'未测出'}
+const reasons={observed:'已确认',active_baseline:'静立异常',board_gap:'断流',unconfirmed:'未确认',no_crossing:'未过线',short:'样本不足'}
+const $=id=>document.getElementById(id),f=(n,k=2)=>n===null?'—':n.toFixed(k)
+const signed=(x,k=1)=>x===null?'—':(x>0?'+':'')+f(x,k)
+let arm=2,clip=3,axis=0
+const label=i=>i===0?'四轮首动':legs[Math.floor((i-1)/4)]+' · '+parts[(i-1)%4]
+const series=()=>d.rows.map(a=>a[d.clips[clip]])
+const tally=(arr,status)=>arr.filter(v=>v.status===status).length
+const isGap=v=>[v.real_status,v.sim_status].includes('board_gap')
+const msg=z=>z.status==='unknown'?(isGap(z)?'断流':'未测出'):statuses[z.status]
+const tag=z=>'<span class="tag '+z.status+'">'+msg(z)+'</span>'
+function add(id,tagName,value){const e=document.createElement(tagName);e.textContent=value;$(id).append(e);return e}
+function selectors(){
+ d.rows.forEach((r,i)=>{
+  const all=d.clips.flatMap(k=>r[k].edges.slice(1))
+  const b=add('models','button','')
+  b.innerHTML='<div class="start"><b>'+names[i]+'</b> <strong>'+tally(all,'within')+' / 64</strong></div><span>四段达标轴次</span><span>超限 '+tally(all,'outside')+'　跨界 '+tally(all,'uncertain')+'　未测出 '+tally(all,'unknown')+'（断流 '+all.filter(isGap).length+'）</span>'
+  b.onclick=()=>{arm=i;paint()}
+ })
+ d.clips.forEach((k,i)=>{
+  const b=add('clips','button',k.replace('横移_','移 '))
+  b.onclick=()=>{clip=i;paint()}
+ })
+ $('sources').textContent='模型标识　'+d.arms.join('　/　')
+}
+function heat(rows){
+ const all=rows[arm].edges.slice(1)
+ $('initial').innerHTML='<small>首 300 ms 轮速 RMSE · 关节采样时刻 · rad/s</small><div>'+rows.map((r,i)=>'<div><small>'+names[i]+'</small><strong class="'+(i===arm?'good':'')+'">'+f(r.first,4)+'</strong></div>').join('')+'</div>' 
+ $('counts').innerHTML=Object.keys(statuses).map(s=>'<span class="'+s+'">'+statuses[s]+' '+tally(all,s)+'</span>').join('')+'<small>含断流 '+all.filter(isGap).length+'</small>'
+ $('matrix').replaceChildren()
+ add('matrix','span','位置')
+ parts.forEach(s=>add('matrix','span',s))
+ all.forEach((e,i)=>{
+  if(i%4===0)add('matrix','span',legs[i/4])
+  let btn=add('matrix','button',e.delta===null?msg(e):signed(e.delta))
+  btn.className=e.status+(axis===i+1?' pick':'')
+  btn.title=label(i+1)+'　'+msg(e)+'　'+signed(e.delta,3)+' ms'
+  btn.setAttribute('aria-label',btn.title)
+  btn.onclick=()=>{axis=i+1;paint()}
+ })
+}
+function timeline(rows){
+ const rec=rows.map(r=>r.edges[axis]),t=rec[0].real
+ const times=[t,...rec.map(z=>z.sim)],max=Math.max(1,...times.filter(v=>v!==null))*1.05
+ const colors=['#108377','#7b92a2','#c56c35','#506ebd']
+ $('axisHeading').textContent=label(axis)
+ $('bars').innerHTML=times.map((v,i)=>'<div class="graph">'+(i===arm+1?'<mark>'+names[i-1]+'</mark>':'<span>'+(i?names[i-1]:'实机')+'</span>')+
+ '<div class="rail"><span class="bar" style="width:'+100*(v||0)/max+'%;background:'+colors[i]+'"></span>'+(t!==null?'<i style="left:'+100*t/max+'%"></i>':'')+'</div><b>'+(v===null?(reasons[i?rec[i-1].sim_status:rec[0].real_status]||'未测出'):f(v))+'</b></div>').join('')
+ $('detail').innerHTML='<tr><th>模型</th><th>时差</th><th>差值区间 · ms</th><th>初筛</th></tr>'+rec.map((z,i)=>
+ '<tr class="'+(i===arm?'chosen':'')+'"><td>'+names[i]+'</td><td>'+signed(z.delta)+'</td><td>'+(z.lo===null?'—':signed(z.lo,2)+' ~ '+signed(z.hi,2))+'</td><td>'+tag(z)+'</td></tr>').join('')
+ $('edgeHint').textContent=(axis?'单轴速度绝对值':'每包四轮中最大的速度绝对值')+'须连续三包超过 0.05 rad/s。取第一包时刻，虚线标记实机读数。窗口含 KD 切换后 300 ms。'
+}
+function errors(rows){
+ const key=$('window').value,metrics=['腿位','轮速','陀螺','航向','倾角'],units=['rad','rad/s','rad/s','°','°']
+ const line=(title,unit,v,guard)=>{
+  const cls=i=>i===arm?'current':''
+  return '<tr><td>'+title+' <small>'+unit+'</small></td>'+v.map((x,i)=>{
+    const change=(x/v[0]-1)*100
+    const color=guard&&change>10?'bad':change<0?'good':''
+    return '<td class="'+cls(i)+'">'+f(x,3)+(i?'<small class="'+color+'">'+signed(change)+'%</small>':'')+'</td>'
+  }).join('')+'</tr>'
+ }
+ $('trends').innerHTML='<table><tr><th>指标</th>'+names.map(v=>'<th>'+v+'</th>').join('')+'</tr>'+
+ metrics.map((name,j)=>line(name,units[j],rows.map(r=>r.values[key][j]),key==='post')).join('')+'</table>'
+ const windows={entry:'起动后 0–300 ms',post:'从起动到归零后约 1 秒',active:'起动后 300 ms 至归零',stop:'归零后约 1 秒'}
+ $('summary').textContent=windows[key]+'。五项均按 50 Hz 计算。百分比相对 SR9，负值表示误差减小。'+(key==='post'?'增长超过 10% 标为红色。':'')
+}
+function strict(rows){
+ const armRow=rows[arm],v=$('threshold').value
+ $('strictLabel').textContent=names[arm]+'　/　ms'
+ $('prior').innerHTML='<tr><th>轮轴</th><th>实机</th><th>仿真</th><th>时差</th><th>初筛</th></tr>'+armRow.before[v].map((z,i)=>
+ '<tr><td>'+legs[i]+'</td><td>'+(z.real===null?reasons[z.real_status]||'未测出':f(z.real))+'</td><td>'+(z.sim===null?reasons[z.sim_status]||'未测出':f(z.sim))+'</td><td>'+signed(z.delta)+'</td><td>'+tag(z)+'</td></tr>').join('')
+}
+function paint(){
+ const rows=series()
+ for(const [id,index] of [['models',arm],['clips',clip]])[...$(id).children].forEach((b,i)=>b.setAttribute('aria-pressed',i===index))
+ $('scope').textContent=names[arm]+'　/　'+(clip<2?'左移选参':'右移复验')+'　/　'+(rows[arm].quiet?'静默对照未触发':'静默异常')
+ heat(rows);timeline(rows);errors(rows);strict(rows)
+}
+$('reset').onclick=()=>{axis=0;paint()};$('window').onchange=()=>errors(series());$('threshold').onchange=()=>strict(series())
+selectors();paint()
+</script></body></html>

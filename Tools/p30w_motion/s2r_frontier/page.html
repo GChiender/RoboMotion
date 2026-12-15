@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="zh-CN" data-type="software">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="page-type" content="software"><meta name="site-kind" content="software">
+<meta name="description" content="P30W-C0-HW0D3 离线仿真，比较 32 个新布局的巡检轨迹、签收与停靠结果。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>P30W 巡检 · 新布局对照</title>
+<style>
+:root{--ink:#132e39;--soft:#4a626e;--sea:#00685f;--mint:#ddf3ec;--red:#9c311f;--rose:#ffebe6;--line:#cbd7df;--paper:#fff;--blue:#19558b}
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f7;color:var(--ink);font:15px/1.5 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+.wrap{max-width:1240px;padding:0 26px;margin:auto}
+header{background:#113341;color:#fff}
+header .wrap,.top,.row,.controls,nav,.tags{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header .wrap{padding-block:21px}
+header small{letter-spacing:.09em;font-weight:650;color:#8ddfce}
+header p{margin:0;color:#cde2e8;text-align:right;font-size:14px}
+h1,h2,h3{line-height:1.3;margin:0}h1{font-size:clamp(24px,2.4vw,32px);margin-top:5px}h2{font-size:21px}h3{font-size:17px}
+button,select{font:inherit;min-height:44px;border:1px solid var(--line);border-radius:6px;background:white;color:var(--ink);padding:6px 12px;cursor:pointer;transition:background .15s,transform .15s}
+button:hover,select:hover{border-color:var(--sea);background:#e8f5f1}
+button:active{transform:translateY(1px)}
+:focus-visible{outline:3px solid #cd5915;outline-offset:3px}
+button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:white}
+nav{gap:6px;justify-content:flex-start}
+main{padding-block:20px}
+.top{margin:19px 0 14px}
+.top h2{margin-right:auto}
+.model{min-width:80px;font-weight:660}
+small,.muted,.fine{color:var(--soft);font-size:13px}.fine{line-height:1.7}
+#choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+#choices button{padding:12px 16px;text-align:left;border-radius:9px;min-width:0}
+#choices button[aria-pressed=true]{color:var(--ink);background:white;border-color:var(--sea);box-shadow:inset 0 -4px var(--sea)}
+#choices .row{gap:5px}
+#choices b{font-size:23px}
+#choices .name{font-weight:680}
+#choices small{display:block;margin-top:3px}
+.recovered{color:var(--sea)}.loss{color:var(--red)}
+.work{background:var(--paper);border:1px solid var(--line);border-radius:12px;margin-top:15px;overflow:hidden}
+.controls{padding:13px 18px;border-bottom:1px solid var(--line);gap:8px}
+.controls label{font-weight:bold}
+select{max-width:100%;min-width:0}
+#site{min-width:208px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr)}
+.chart,.data{min-width:0;padding:20px}
+.chart{border-right:1px solid var(--line);background:#fafcfc}
+.tags{margin:0 0 10px;color:var(--soft);font-size:13px;justify-content:flex-start}
+.tags span::before{display:inline-block;content:"";width:10px;height:10px;border-radius:50%;background:var(--ink);margin-right:6px}
+.tags .path::before{border-radius:0;width:20px;height:3px;vertical-align:middle;background:#008277}
+.tags .pos::before{background:#e36e1e}
+.tags .goal::before{background:var(--blue)}
+#map{display:block;width:100%;max-height:415px;margin:auto}
+#time{accent-color:var(--sea);width:100%;height:26px;margin:5px 0 1px;cursor:ew-resize}
+#seek{color:var(--sea);background:#f3faf9;border-color:#b1d7cd;font-weight:600;font-size:14px}
+#progress{font-size:14px}
+#status{padding:12px 14px;border-radius:6px;margin:12px 0 10px;line-height:1.55}
+#status.ok{background:var(--mint);color:#00534a}
+#status.bad{background:var(--rose);color:var(--red)}
+#status span{display:block;font-size:14px}
+#status strong{font-size:17px}
+#stats{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;margin:15px 0 20px}
+#stats strong{display:block;font-size:21px;line-height:1.3}
+#stats small{display:block;margin-bottom:3px}
+table{width:100%;font-size:14px;border-collapse:collapse;text-align:right}
+th,td{padding:6px 4px;border-bottom:1px solid #d9e3e7}
+th{font-weight:500;color:var(--soft)}
+th:first-child,td:first-child{text-align:left}
+td button{padding:4px 6px;border:1px solid transparent;background:transparent;text-align:left;color:var(--blue);font-size:14px}
+tr.current{background:#ecf5f3}
+tr.current button{font-weight:bold;color:var(--sea)}
+#meaning{min-height:44px;margin:12px 0 0}
+.grid{display:grid;grid-template-columns:repeat(8,1fr);gap:7px;margin:12px 0}
+.grid button{font-weight:bold;border-radius:5px;padding:7px 3px;font-size:14px;white-space:nowrap}
+.grid button span{font-size:12px;margin-left:5px;font-weight:500}
+.grid button.good{color:var(--sea)}
+.grid button.gain{color:var(--sea);background:var(--mint);border-color:#a4cdbf}
+.grid button.lost{color:var(--red);background:var(--rose);border-color:#e9b5a7}
+.grid button.review{color:#79552d;background:#fff6e5;border-color:#e0c694}
+.grid button[aria-current=true]{outline:2px solid var(--ink);outline-offset:1px}
+.foot{margin:24px 0 26px;padding-top:15px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);line-height:1.75}
+.foot p{margin:5px 0}
+@media(max-width:980px){
+ .wrap{padding-inline:16px}.grid{grid-template-columns:repeat(6,1fr)}
+ #choices{grid-template-columns:repeat(2,1fr)}
+ .chart,.data{padding:14px}.split{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}
+ table,td button{font-size:13px}
+}
+@media(max-width:780px){
+ .split{grid-template-columns:1fr}.chart{border:0;border-bottom:1px solid var(--line)}.grid{grid-template-columns:repeat(4,1fr)}
+ .controls{padding:12px}.controls nav{flex:1 1 auto}.controls select{flex:1}
+ header p{text-align:left}.top h2{font-size:18px}
+}
+@media(max-width:550px){
+ .wrap{padding-inline:12px}.controls nav{width:100%;gap:5px}#site{min-width:0;width:100px}
+ .controls button{padding-inline:7px;font-size:14px}
+ #choices{gap:6px}#choices .row{display:block}#choices .name{display:block;font-size:14px}#choices button{padding:8px 10px}
+ #choices b{font-size:21px}#choices small{font-size:12px}
+ .grid button span{display:block;margin:0}.data,.chart{padding:12px}.tags{font-size:12px;gap:9px}
+ h2{font-size:18px}.row{gap:6px}
+ #stats strong{font-size:18px}td,th{padding:4px 2px}
+ #seek{font-size:12px;padding:5px 7px}
+ #progress{font-size:13px}
+}
+@media(max-width:420px){
+ .extra{display:none}#choices small{line-height:1.5}.top{gap:6px}.top h2{font-size:16px}.model{min-width:62px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<header><div class="wrap"><div><small>P30W-C0-HW0D3　/　MUJOCO</small><h1>新布局巡检对照</h1></div><p>32 张新图　·　8 类环境　·　192 次离线仿真<br>混合架构使用脚本提案，未接在线模型或真机</p></div></header>
+<main class="wrap">
+<div class="top"><h2>各策略完成图数</h2><nav aria-label="选择动力学"><button class="model" id="sr9">SR9</button><button class="model" id="fit1">fit1</button></nav></div>
+<div id="choices"></div>
+<p id="summary" class="muted" aria-live="polite"></p>
+<section class="work" aria-label="单图对照">
+<div class="controls">
+<nav aria-label="切换布局"><button id="prev">上一图</button><select aria-label="新布局" id="site"></select><button id="next">下一图</button></nav>
+<nav><label for="filter">筛选</label><select id="filter"></select></nav>
+</div>
+<div class="split">
+<div class="chart">
+<div class="tags"><span>起点 H</span><span class="goal">站点 1–3</span><span class="path">仿真轨迹</span><span class="pos">当前时刻</span></div>
+<svg id="map" role="img" aria-label="地图、三站位置与仿真轨迹"></svg>
+<input type="range" min="0" step="1" value="0" id="time" aria-label="选择轨迹采样时刻">
+<div class="row"><output id="progress"></output><button id="seek">定位最小净空</button></div>
+</div>
+<div class="data">
+<div class="row"><h2 id="label"></h2><small id="family"></small></div>
+<div id="status" role="status"></div>
+<div id="stats"></div>
+<h3 id="methodLabel">同图对照</h3>
+<table><thead><tr><th>切换策略</th><th>签收</th><th class="extra">耗时 s</th><th>净空 m</th><th>结果</th></tr></thead><tbody id="rows"></tbody></table>
+<p id="meaning" class="fine"></p>
+</div>
+</div>
+</section>
+<div class="top"><h2 id="inventory"></h2><small>恢复和新增失败均与同图、同动力学的原策略比较</small></div>
+<div id="grid" class="grid"></div>
+<div class="foot">
+<p><b>判读口径</b>　完成要求全程回执、三站签收、最终停稳和返航等核验通过。中止时显示最后位置距起点的距离，未将它当作完成返航的误差。</p>
+<p>各次按实际运行时长计算，中止较早可能只覆盖起步路段。动态净空为 20 毫秒采样的机身中心轨迹折线到墙或障碍的距离下界，门槛为 0.67 米。该值未扣除机身轮廓。地图轨迹每 0.5 秒取样，并保留首末帧和最小净空区间末帧。</p>
+<p>场地为 9 × 8 米简化几何，叠加 DW 虚拟坡面和 45° 虚拟深度监测。本轮仅留出几何布局，其他输入沿用既有实验条件。每个组合运行一次，不能推断现场巡检成功率。</p>
+</div>
+</main>
+<script>
+const data=__DATA__,el=id=>document.getElementById(id)
+const labels={base:'原策略',straight:'直线防滑',raw100:'延迟 100 ms',sync100:'对齐 100 ms'}
+const notes={base:'原策略使用既有的零速保持，未加直线补偿。',straight:'直线防滑仅在停车轮位超量程且水平位置偏移超过 35 mm 时补偿。',raw100:'只让直线防滑读取的水平位置晚 100 ms，停车参考可能来自停前。',sync100:'同样晚 100 ms，等停车后的首帧水平位置到达，再用该帧建立补偿参考。'}
+const reasons={complete:'终检未通过',drift_displacement:'停车位移漂移报警',drift_rotation:'停车航向漂移报警',geometry_outside_arrival:'到位几何未通过',trace_end:'相机时序用尽'}
+let model='sr9',method='straight',site,list,filter='all'
+function outcome(s,k=method){
+ const r=s.runs[model]
+ return r[k].ok?(r.base.ok?'good':'gain'):(r.base.ok?'lost':'review')
+}
+const words={good:'完成',gain:'恢复',lost:'新增失败',review:'中止'}
+function compare(k){
+ const states=data.sites.map(s=>outcome(s,k))
+ const n=v=>states.filter(x=>x===v).length
+ return [n('good')+n('gain'),n('gain'),n('lost')]
+}
+function switchModel(m){
+ model=m
+ if(!data.models[m].includes(method))method='straight'
+ filter='all'
+ for(const k of Object.keys(data.models))el(k).setAttribute('aria-pressed',k===m)
+ const diff=(a,b)=>data.sites.filter(s=>s.runs[m][a].ok&&!s.runs[m][b].ok).map(s=>s.id)
+ if(m==='sr9'){
+  const lost=diff('straight','raw100'), gain=diff('sync100','raw100')
+  el('summary').textContent='在直线防滑上加入 100 ms 位置延迟，'+(lost.length?lost.join('、')+' 从完成变为中止':'未新增失败')+'。调整停车参考后，'+(gain.length?gain.join('、')+' 恢复完成':'没有恢复图')+'。'
+ }else{
+  const same=data.sites.filter(s=>s.runs[m].base.ok===s.runs[m].straight.ok).length
+  el('summary').textContent='两种策略在 '+same+' 张图上的完成判定相同。fit1 仅比较原策略和直线防滑。'
+ }
+ el('choices').replaceChildren()
+ for(const k of data.models[m]){
+  const [passed,gain,lost]=compare(k)
+  let b=document.createElement('button')
+  b.id='pick-'+k
+  b.innerHTML='<div class="row"><span class="name">'+labels[k]+'</span><span><b>'+passed+'</b> / 32</span></div><small>'+(k==='base'?'同一动力学的基线':'<span class="recovered">恢复 '+gain+'</span>　<span class="loss">新增失败 '+lost+'</span>')+'</small>'
+  b.onclick=()=>choose(k)
+  el('choices').append(b)
+ }
+ choose(method)
+}
+function choose(k){
+ method=k
+ for(const v of data.models[model])el('pick-'+v).setAttribute('aria-pressed',v===method)
+ const sets={all:data.sites,bad:data.sites.filter(s=>!s.runs[model][method].ok),
+  lost:data.sites.filter(s=>outcome(s)==='lost'),gain:data.sites.filter(s=>outcome(s)==='gain')}
+ if(!sets[filter].includes(site))filter='all'
+ const types={all:'全部布局',bad:'未完成',lost:'新增失败',gain:'恢复完成'}
+ el('filter').replaceChildren()
+ for(const [i,label] of Object.entries(types)){
+  const o=new Option(label+' · '+sets[i].length,i)
+  o.disabled=!sets[i].length;el('filter').append(o)
+ }
+ el('filter').value=filter
+ el('filter').onchange=()=>{filter=el('filter').value;populate(sets[filter])}
+ populate(sets[filter])
+}
+function populate(sites){
+ list=sites
+ el('site').replaceChildren(...list.map(s=>new Option(s.id+'　'+s.label,s.id)))
+ el('grid').replaceChildren()
+ el('inventory').textContent=model.toUpperCase()+' · '+labels[method]+'　'+list.length+' 张图'
+ for(const item of list){
+  let b=document.createElement('button'),c=outcome(item)
+  b.id='grid-'+item.id;b.className=c;b.title=item.label
+  b.innerHTML=item.id+'<span>'+words[c]+'</span>'
+  b.onclick=()=>{show(item);document.querySelector('.controls').scrollIntoView({block:'start'})}
+  el('grid').append(b)
+ }
+ show(list.includes(site)?site:list[0])
+}
+function show(s){
+ site=s;el('site').value=s.id
+ for(const b of el('grid').children)b.setAttribute('aria-current',b.id==='grid-'+site.id)
+ const rs=s.runs[model],r=rs[method],c=outcome(s),track=data.tracks[r.trace]
+ el('label').textContent=s.id+'　'+s.label
+ el('family').textContent=s.family+' · '+model.toUpperCase()
+ el('status').className=r.ok?'ok':'bad'
+ el('status').innerHTML='<strong>'+labels[method]+'　'+(c==='lost'?'新增失败':c==='gain'?'恢复完成':words[c])+'</strong><span></span>'
+ el('status').lastElementChild.textContent=r.ok?'三站签收并返航停稳':(reasons[r.reason]||r.reason)+' · '+(r.ms/1000).toFixed(1)+' 秒'
+ el('stats').innerHTML=[['阶段回执',r.steps+' / '+r.tasks],['点位签收',r.signed+' / 3'],
+   [r.ok?'返航位置误差':'中止时距起点',r.home.toFixed(1)+' mm'],['动态净空下界',r.gap.toFixed(3)+' m']].map(([a,b])=>'<div><small>'+a+'</small><strong>'+b+'</strong></div>').join('')
+ el('rows').replaceChildren()
+ for(const k of data.models[model]){
+  const a=rs[k],tr=el('rows').insertRow()
+  tr.className=k===method?'current':''
+  tr.innerHTML='<td><button>'+labels[k]+'</button></td><td>'+a.signed+'/3</td><td class="extra">'+(a.ms/1000).toFixed(1)+'</td><td>'+a.gap.toFixed(3)+'</td><td class="'+(a.ok?'recovered':'loss')+'">'+words[outcome(s,k)]+'</td>'
+  tr.querySelector('button').onclick=()=>choose(k)
+ }
+ el('meaning').textContent=notes[method]+' 此次触发补偿 '+r.engaged+' 次。'
+ const [w,h]=s.size;let map=el('map')
+ map.setAttribute('viewBox','-0.2 -0.2 '+(w+.4)+' '+(h+.4))
+ let svg='<defs><pattern id="sq" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M0 1V0H1" fill="none" stroke="#d7e1e4" stroke-width=".028"/></pattern></defs>'
+ svg+='<rect width="'+w+'" height="'+h+'" fill="white"/><rect width="'+w+'" height="'+h+'" fill="url(#sq)" stroke="#69919c" stroke-width=".046"/>'
+ for(let [x,y,u,v] of s.boxes)svg+='<rect x="'+x+'" y="'+(h-v)+'" width="'+(u-x)+'" height="'+(v-y)+'" fill="#b5c8ce" stroke="#829da8" stroke-width=".02"/>'
+ svg+='<polyline points="'+track.xy.map(([x,y])=>x+','+(h-y)).join(' ')+'" stroke="#008277" stroke-width=".085" stroke-linejoin="round" fill="none"/>'
+ ;[s.start,...s.points].forEach(([x,y],i)=>svg+='<g class="spot"><circle cx="'+x+'" cy="'+(h-y)+'" r=".32" fill="'+(i?'#19558b':'#132e39')+'"/><text x="'+x+'" y="'+(h-y+.119)+'" font-size=".34" fill="white" text-anchor="middle">'+(i||'H')+'</text></g>')
+ map.innerHTML=svg+'<circle id="cursor" r=".403" stroke="#dc620d" fill="none" stroke-width=".079"/>'
+ map.setAttribute('aria-label',s.label+'，'+s.challenge+'。'+labels[method]+'，'+words[c])
+ el('time').max=track.xy.length-1
+ scrub(track.xy.length-1)
+}
+function scrub(i){
+ const t=data.tracks[site.runs[model][method].trace], [x,y]=t.xy[i]
+ const near=[site.start,...site.points].some(([a,b])=>Math.hypot(x-a,y-b)<.43)
+ el('cursor').setAttribute('r',near ? .41 : .15)
+ el('cursor').setAttribute('fill',near?'none':'#dc620d')
+ el('cursor').setAttribute('stroke',near?'#dc620d':'white')
+ el('time').value=i
+ el('cursor').setAttribute('cx',x);el('cursor').setAttribute('cy',site.size[1]-y)
+ el('progress').textContent=(t.ms[i]/1000).toFixed(2)+' / '+(t.ms[t.ms.length-1]/1000).toFixed(1)+' s'
+ el('seek').textContent=i===t.nearest?'返回终点':'定位最小净空'
+}
+for(const k of Object.keys(data.models))el(k).onclick=()=>switchModel(k)
+el('site').onchange=()=>show(list[el('site').selectedIndex])
+el('next').onclick=()=>show(list[(list.indexOf(site)+1)%list.length])
+el('prev').onclick=()=>show(list[(list.indexOf(site)+list.length-1)%list.length])
+el('time').oninput=()=>scrub(+el('time').value)
+el('seek').onclick=()=>{const t=data.tracks[site.runs[model][method].trace];scrub(+el('time').value===t.nearest?t.xy.length-1:t.nearest)}
+site=data.sites.find(s=>outcome(s)==='lost'||outcome(s)==='gain')||data.sites[0]
+switchModel(model)
+</script>
+</html>

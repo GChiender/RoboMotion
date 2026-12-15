@@ -1,0 +1,110 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>P30W 可复核巡检 · 124 图</title>
+<style>
+*{box-sizing:border-box}body{background:#f2f5f6;color:#163342;font:15px/1.55 system-ui,sans-serif;margin:0}
+main{max-width:1220px;margin:auto;padding:26px}small,footer{font-size:13px;color:#486373}
+h1,h2,h3,p{margin:0 0 7px}h1{font-size:clamp(23px,3vw,34px)}h2{font-size:22px}
+.flex,nav,header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+nav{margin:20px 0}select,button{font:inherit;border:1px solid #bacbd0;border-radius:7px;color:inherit;background:white;padding:7px 12px;cursor:pointer}
+button[aria-pressed=true],button:hover{color:white;background:#183a50}
+select{min-width:0;flex:1 1 210px} .frame{display:grid;grid-template-columns:0.86fr 1.6fr;gap:17px}
+section{min-width:0;background:white;border-radius:13px;border:1px solid #d4dfe3;padding:18px}
+#map{max-height:315px;width:100%;display:block;margin:10px 0}.stats{font-size:17px;color:#006c61;font-weight:600}
+#roll{margin-top:14px;background:#eaf5f2;padding:11px;border-radius:8px}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid #e0e8ee;text-align:right;padding:8px 4px}td:first-child,th:first-child{text-align:left}
+.warn{color:#9a391a}.ok{color:#007166}#steps{display:grid;gap:3px;margin:14px 0 7px}#steps button{padding:0;border:0;display:grid;gap:3px;border-radius:2px;min-width:0;background:transparent}
+#steps button:focus,#steps button.sel{outline:2px solid #162b41;outline-offset:1px}
+i{height:19px;display:block;border-radius:1px}.direct{background:#0c8a79}.later{background:#d2853b}.photo{background:#6967b2}.same{background:#b3c9d5}.missing{background:repeating-linear-gradient(130deg,#f5f5f5 0 3px,#dfe4e6 3px 5px)}
+.bad{box-shadow:inset 0 0 0 2px #a42d20}.legend i{width:12px;height:12px;display:inline-block;margin:0 4px 0 7px}
+#detail{margin:16px 0 5px}#alerts{margin-top:14px}#alerts p{font-size:14px;background:#fff5e9;border-radius:8px;padding:9px 12px}
+input{width:100%;margin:12px 0 4px;accent-color:#00776a}
+footer{margin-top:12px}#subtitle{color:#466373}.key{border-left:3px solid #00776a;padding-left:15px}
+@media(max-width:820px){.frame{grid-template-columns:1fr}main{padding:12px}section{padding:13px}#map{max-height:225px}
+button,select,body{font-size:14px}th,td{padding:6px 1px;font-size:12px}nav{gap:5px}nav button{padding:6px 8px}#steps{gap:2px}}
+</style>
+<main><header><div><small>P30W-C0-HW0D3　/　MuJoCo　/　SR9</small><h1>巡检到位与后续偏差</h1></div>
+<div class="key"><b>保留原策略</b><br><small>保守修正恢复 P06、P36，但 P33 新增中断。</small></div></header>
+<nav><button data-p="all">全部 124</button><button data-p="new">新增 24</button><button data-p="diff">结论变化</button><button data-p="err">存在中断</button>
+<select id="pick" aria-label="选择巡检场景"></select></nav>
+<div class="frame"><section><h2 id="heading"></h2><p id="subtitle"></p>
+<svg id="map" aria-label="场地平面及任务点"></svg><small>方格为 1 米。S 为起点，1–3 为点检站。虚线连接已知任务目标，圆环为所选步骤，未到达的目标可能缺失。</small>
+<div id="roll"><b>新增图的导航步骤</b><p>相对原策略，保守修正当步的航向绝对误差平均减少 0.679°，后续未修正步骤平均增加 0.054°。</p>
+<small>分别取 16 图 27 步、14 图 185 步。点检另计。两组对应的地点与动作不同。</small></div></section>
+<section>
+<div class="flex"><h2>任务与回执</h2><small id="pair"></small></div>
+<table><thead><tr><th>策略</th><th>完成步骤</th><th>签收</th><th>全程结果</th><th>累计完成</th></tr></thead><tbody id="runs"></tbody></table>
+<div id="alerts"></div>
+<h3 id="detail">对照步骤</h3>
+<small>从上到下依次为原策略、上轮候选、保守修正。点击任意列核对该步。</small>
+<div id="steps"></div>
+<small class="legend"><i class="same"></i>未修正<i class="direct"></i>当步修正<i class="later"></i>修正后续步<i class="photo"></i>点检<i class="missing"></i>缺测　红框为拒绝</small>
+<input type="range" min="1" id="step" aria-label="对照步骤">
+<table><thead><tr><th>策略</th><th>航向差</th><th>位置差</th><th>判定时刻</th><th>修正时长</th></tr></thead><tbody id="values"></tbody></table>
+<small>按同一任务步骤配对。误差为模拟机身相对目标的判定值，缺测不补零。修正时长按修改请求的 20 ms 拍数计算。</small>
+</section></div>
+<footer>全组 124 图中 123 图贡献 2,625 个三方共同判定步。原策略、上轮候选和保守修正的航向绝对误差均值为 1.547°、1.479°、1.527°。新增 24 图各完成 23 图。这里只检验模拟布局，调度建议与传感输入均离线生成。</footer></main>
+<script>
+'use strict'
+const all=__DATA__,el=id=>document.getElementById(id),arms=['base','prior','screen'],names=['原策略','上轮候选','保守修正']
+const why={complete:'完成',drift_rotation:'转角超界',drift_displacement:'位移超界',trace_end:'记录结束',geometry_outside_arrival:'到位超界'}
+let s,A
+function filter(k,id){
+ let group=all.filter(a=>{const n=arms.reduce((v,q)=>v+a.methods[q].ok,0)
+ return ({all:true,new:a.batch==='new',diff:n>0&&n<3,err:n<3})[k]})
+ el('pick').replaceChildren(...group.map(a=>new Option(a.id+'　'+a.label,a.id)))
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',k===b.dataset.p))
+ if(id)el('pick').value=id
+ select()
+}
+function select(){
+ s=all.find(a=>a.id===el('pick').value);A=arms.map(key=>s.methods[key])
+ el('heading').textContent=s.id+'　'+s.label
+ el('subtitle').textContent=(s.batch==='new'?'新布局':'已知布局')+' · '+s.challenge
+ el('pair').textContent='本图共同判定 '+s.n+' 步'
+ el('runs').innerHTML=A.map((a,i)=>'<tr><td>'+names[i]+'</td><td>'+a.steps+' / '+s.tasks+'</td><td>'+a.signed+' / 3</td><td class="'+(a.ok?'ok':'warn')+'">'+why[a.end]+'</td><td>'+[117,118,118][i]+' / 124</td></tr>').join('')
+ const notes=new Map()
+ A.forEach((a,i)=>{const q=a.alarm;if(!q)return
+ let msg=(q.alarm_ms/1000).toFixed(3)+' s　'+(q.fault==='rotation'?'转角上界 '+q.bound_deg.toFixed(3)+'°，超过 5°。':
+ '位移估计 '+q.estimated_mm.toFixed(3)+' mm，加两次定位余量后为 '+q.bound_mm.toFixed(3)+' mm，超过 50 mm。对应仿真位移 '+q.body_mm.toFixed(3)+' mm。')
+ notes.set(msg,(notes.get(msg)||[]).concat(names[i]))})
+ el('alerts').innerHTML=[...notes].map(([k,v])=>'<p>'+v.join('、')+'　'+k+'</p>').join('')
+ el('steps').replaceChildren()
+ el('steps').style.gridTemplateColumns='repeat('+s.tasks+',minmax(0,1fr))'
+ el('step').max=s.tasks
+ let first=0
+ for(let j=1;j<=s.tasks;j++){
+  let b=document.createElement('button')
+  b.title='第 '+j+' 步';b.setAttribute('aria-label',b.title)
+  b.innerHTML=A.map(a=>{const r=a.rows[j]
+   if(!r)return '<i class="missing"></i>'
+   if(r[1]&&!first)first=j
+   let c=r[0]?'photo':r[1]?'direct':r[2]?'later':'same'
+   return '<i class="'+c+(r[8]?'':' bad')+'"></i>'}).join('')
+  b.onclick=()=>at(j);el('steps').append(b)
+ }
+ const stop=A.find(a=>!a.ok)
+ at(stop?Math.min(stop.steps+1,s.tasks):first||1)
+}
+function at(j){
+ el('step').value=j
+ ;[...el('steps').children].forEach((b,i)=>b.classList.toggle('sel',i===j-1))
+ const point=k=>A.map(a=>a.rows[k]).find(Boolean),p=point(j)
+ el('detail').textContent='第 '+j+' / '+s.tasks+' 步　'+(!p?'没有到位判定':p[0]?'点检':'导航')
+ el('values').innerHTML=A.map((a,i)=>{let v=a.rows[j];return '<tr><td>'+names[i]+'</td>'+(v?'<td>'+v[4].toFixed(3)+'°</td><td>'+v[5].toFixed(1)+' mm</td><td>'+(v[3]/1000).toFixed(2)+' s</td><td>'+v[1]*20+' ms</td>':'<td colspan="4">无判定记录</td>')+'</tr>'}).join('')
+ const w=s.size[0],h=s.size[1],line=[s.start]
+ for(let i=1;i<=s.tasks;i++){let v=point(i);if(v&&!v[0])line.push([v[6],v[7]])}
+ el('map').setAttribute('viewBox',[-.2,-h-.2,w+.4,h+.4].join(' '))
+ let text='<defs><pattern id="grid" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M0 1V0H1" stroke="#d5dfe4" stroke-width=".028" fill="none"/></pattern></defs>'
+ text+='<rect y="'+(-h)+'" width="'+w+'" height="'+h+'" stroke-width=".04" stroke="#76909d" fill="url(#grid)"/>'
+ for(let [a,b,c,d] of s.boxes)text+='<rect x="'+a+'" y="'+(-d)+'" width="'+(c-a)+'" height="'+(d-b)+'" fill="#a5b8c0"/>'
+ text+='<polyline points="'+line.map(v=>v[0]+','+(-v[1])).join(' ')+'" stroke="#2b5c90" stroke-width=".065" stroke-dasharray=".16 .08" fill="none"/>'
+ for(const [i,[x,y]] of [s.start,...s.points].entries())text+='<circle cx="'+x+'" cy="'+(-y)+'" r=".11" fill="#0b5963"/><text x="'+x+'" y="'+(-y-.22)+'" text-anchor="middle" font-size=".4" font-weight="bold" stroke="white" stroke-width=".08" paint-order="stroke" fill="#1b3549">'+(i||'S')+'</text>'
+ if(p)text+='<circle cx="'+p[6]+'" cy="'+(-p[7])+'" r=".24" fill="none" stroke="#bb4a13" stroke-width=".095"/>'
+ el('map').innerHTML=text
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>filter(b.dataset.p))
+el('pick').onchange=select;el('step').oninput=()=>at(+el('step').value)
+filter('all','P33')
+</script></html>

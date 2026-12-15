@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>P30W · 双摄场景复盘</title>
+<style>
+:root{font:14px/1.5 system-ui,"Noto Sans CJK SC",sans-serif;color:#132f3a;background:#f3f6f5;font-variant-numeric:tabular-nums;--t:#00685e;--b:#153746;--l:#d1dfdc;--muted:#506871;--gold:#976017;--good:#00685e;--bad:#b13229}
+body,p,h1,h2,h3,figure{margin:0}*{box-sizing:border-box}
+header{background:#133340;color:#fff}
+main,nav{width:min(1380px,95%);margin:auto}
+nav,.row,.wrap,.line,.top,.panel,.pager,.tabset,.head{display:flex;align-items:center;gap:10px}
+nav,.row,.top,.panel,.head{justify-content:space-between}
+nav,.wrap,.top,.panel,.pager,.tabset,.head{flex-wrap:wrap}
+nav{padding:12px 0}
+nav b{font:700 19px ui-monospace,monospace;letter-spacing:.1em}
+nav .line span{font-size:13px;color:#c2e6df;padding-left:14px;border-left:1px solid #5b7b83}
+button,select{font:inherit;color:inherit;padding:6px 11px;cursor:pointer;border-radius:6px;border:1px solid var(--l);background:white;min-width:0;max-width:100%}
+button:hover:enabled{box-shadow:0 0 0 1px var(--t);border-color:var(--t)}
+button:disabled{opacity:.55;cursor:default}
+button[aria-pressed=true],.primary{background:var(--t);border-color:var(--t);color:white}
+nav button{border-color:#50717c;background:#193d4b}
+nav select{background:#fff;color:#193d4b}
+:focus-visible{outline:3px solid #239bdc;outline-offset:2px}
+h1{font-size:clamp(23px,2.1vw,30px);line-height:1.35}
+h2{font-size:18px;line-height:1.35}h3{font-size:15px}
+.help,small,footer{font-size:13px;color:var(--muted)}
+main{padding:20px 0 32px}
+.top{margin-bottom:17px;gap:14px}
+.top .help{margin-top:3px}
+.stats{display:grid;grid-template-columns:repeat(4,auto);gap:clamp(18px,3vw,60px)}
+.stats>div{padding-left:12px;border-left:2px solid #aacbc2;color:var(--muted);font-size:12px}
+.stats strong{display:block;font-size:22px;color:#133340}
+.card{min-width:0;background:white;border:1px solid var(--l);border-radius:12px;padding:17px}
+.layout{display:grid;grid-template-columns:minmax(0,1.84fr) minmax(348px,1fr);gap:14px;align-items:start}
+#category{font-size:13px;color:var(--t);margin-bottom:3px}
+#title{font-size:20px}
+.tabset{gap:5px}
+.tabset button{font-size:13px;padding:7px 15px}
+#lenses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
+.lens{border-radius:9px;border:1px solid var(--l);background:#f6f9f8;overflow:hidden}
+.lens .row{padding:9px 11px}
+.badge{display:inline-block;font:600 12px/1.5 system-ui,sans-serif;padding:3px 8px;border-radius:4px;background:#e3ecef;color:#385463}
+[data-state=good]{background:#def2eb;color:var(--good)}
+[data-state=warn]{background:#fff0cf;color:#825419}
+[data-state=bad]{background:#fce2de;color:var(--bad)}
+.lens button{display:block;padding:0;border:none;width:100%;border-radius:0;cursor:zoom-in;background:#253e48}
+.lens button:focus-visible{outline-offset:-3px}
+img{display:block;width:100%;image-rendering:pixelated;aspect-ratio:16/9;object-fit:contain}
+#lenses b{font:600 14px ui-monospace,monospace}
+.lens h3:before,.mapkey b:before{display:inline-block;content:"";width:9px;height:9px;margin-right:6px;background:#008376;border-radius:2px}
+.lens+figure h3:before,.mapkey b+ b:before{background:#b4771e}
+#frameBar{display:flex;gap:4px;align-items:stretch;margin:10px 0}
+#frameBar button{display:flex;flex:1;align-items:center;justify-content:center;flex-direction:column;gap:4px;padding:7px 1px;font-size:12px;line-height:1.2;border-radius:5px}
+#frameBar button span{display:flex;gap:3px;width:80%;max-width:26px}
+#frameBar i{height:4px;display:block;width:50%;background:#b7cfca;border-radius:1px}
+#frameBar i.alert{background:#e85e45}
+#frameBar i.unknown{background:#daa54c}
+#frameBar button[aria-pressed=true] span{outline:1px solid #fff9;outline-offset:1px}
+.marks{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+.marks button{font-size:12px;padding:4px 8px}
+#time{font:650 21px ui-monospace,monospace;white-space:nowrap}
+.pager{gap:6px;font-size:13px}
+.mini{font-size:12px;color:var(--muted)}
+#timeline{margin-top:13px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;padding:12px 14px;background:#eff4f3;border-radius:8px}
+#timeline b{font-size:17px;display:block}
+#notice{margin-top:7px}
+#seenBox{margin-top:10px;gap:6px}
+#seen{font-size:13px;font-weight:600;color:#205058}
+#seenBox button{font-size:12px;padding:4px 8px}#seenBox .wrap{gap:4px}
+#mapBox{padding:0;overflow:hidden}
+#mapBox .head{padding:14px 16px}
+#map{display:block;width:100%;background:#12303d}
+.mapkey{background:#12303d;color:#d2e6e9;font-size:12px;padding:1px 14px 10px;display:flex;gap:12px;flex-wrap:wrap}
+.mapkey b{font-weight:500}
+.mapkey b:before{background:#40dacc}
+.mapkey b+b:before{background:#ffb346}
+.mapkey span:before{content:"";display:inline-block;width:14px;margin:0 5px 3px 0;border-top:2px dashed #d3dbe8}
+.detail{padding:13px 16px}
+#map text{font:700 38px system-ui,sans-serif;text-anchor:middle;dominant-baseline:central;fill:white;paint-order:stroke;stroke:#12303d;stroke-width:4px}
+#measures{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:12px 0}
+#measures span{font-size:12px;color:var(--muted);display:block}
+#measures b{font-size:17px}
+#position{margin-top:3px;font-size:14px;font-weight:600}
+hr{border:none;border-top:1px solid var(--l);margin:14px 0}
+#detail{margin:8px 0 1px}
+#reason{font-size:13px}
+#receipt{margin-top:4px}
+#velocity{font-weight:650}
+#compare,.listing{margin-top:14px}
+.comparison{display:grid;grid-template-columns:minmax(180px,1fr) 2.4fr;gap:16px;margin-top:12px}
+.old{display:flex;gap:12px;align-items:center}
+.old img{width:clamp(108px,11vw,158px);border-radius:5px}
+.old .help{margin-top:4px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{text-align:right;padding:6px 5px;border-bottom:1px solid #e2ebea}
+th{font-size:12px;color:var(--muted);font-weight:500}
+td:first-child,th:first-child{text-align:left}
+td.now{font-weight:650;color:var(--t)}
+#comparisonNote{margin-top:10px}
+#observations{margin-top:10px;max-width:100%;overflow-x:auto}
+#observations table{min-width:760px;font-size:13px}
+#observations td{white-space:nowrap}
+#samples button{padding:3px 9px;font-size:12px}
+#samples tr.current{background:#e6f4ee}
+#samples tr.current td{border-bottom-color:#7bb3a9}
+#samples td:first-child{width:45px}
+#samples td:nth-child(3),#samples td:nth-child(5){text-align:center}
+#samples .unknown{color:#885319}
+#samples .alert{color:var(--bad);font-weight:650}
+#sites{display:grid;gap:6px;grid-template-columns:repeat(16,minmax(0,1fr));margin:12px 0}
+#sites button{padding:7px 3px;font:600 14px/1.4 ui-monospace,monospace}
+#sites button[aria-pressed=true]{color:var(--t);background:#e9f6f2;outline:2px solid var(--t)}
+#sites span{display:flex;gap:3px;width:77%;margin:5px auto 0}
+#sites i{height:5px;background:#b8c9c5;flex:1;border-radius:1px}
+#sites i.done{background:#078776}
+#sites i.review{background:#d38519}
+.listing #allTests{margin-top:12px}
+#summary button{padding:4px 8px;font-size:13px}
+footer{margin-top:16px}
+details{margin:13px 0 0;border-top:1px solid var(--l);padding-top:12px}
+summary{cursor:pointer;color:var(--t);font-size:13px}
+code{display:block;font-size:12px;overflow-wrap:anywhere;margin:3px 0 8px}
+#evidenceList{margin-top:9px;font-size:12px}
+dialog{padding:16px;border-radius:12px;border:1px solid var(--l);color:#153746;width:min(700px,94vw)}
+dialog img{margin:12px 0}
+dialog::backdrop{background:#0c222bce}
+[hidden]{display:none!important}
+@media(max-width:1210px){
+#sites{grid-template-columns:repeat(8,minmax(0,1fr))}
+#measures b{font-size:15px}
+.stats{gap:22px}
+#frameBar{gap:3px}
+}
+@media(max-width:1000px){
+.layout{grid-template-columns:1fr}
+#mapBox{display:grid;grid-template-columns:1fr 1fr}
+#mapBox .head{grid-column:1/-1}
+#mapContent{align-self:start}
+#lenses,#controls{margin:auto}
+#lenses{margin:12px 0}
+.detail{padding-top:0}
+.comparison{grid-template-columns:1fr}
+}
+@media(max-width:720px){
+main,nav{width:94%}
+nav{gap:8px}
+#mapBox{display:block}
+.detail{padding-top:12px}
+.stats{gap:6px;width:100%;grid-template-columns:repeat(4,1fr)}
+.stats strong{font-size:17px}
+.stats>div{padding-left:6px}
+#sites{grid-template-columns:repeat(6,minmax(0,1fr))}
+#time{font-size:17px}
+#timeline b{font-size:14px}
+#timeline{padding:10px}
+.lens .row{padding:7px;gap:4px;flex-wrap:wrap}
+.lens h3{font-size:13px}
+.lens .badge{font-size:11px;padding:2px 5px}
+#lenses b{font-size:13px}
+#title{font-size:17px}
+#lenses{gap:7px}
+#frameBar{flex-wrap:wrap;gap:4px}
+#frameBar button{flex:1 1 8%;font-size:11px}
+#frameBar span{max-width:20px}
+.card{padding:13px}
+#mapBox .head,.detail{padding:12px 13px}
+}
+@media(max-width:500px){
+main{padding-top:13px}
+nav select{font-size:13px}
+nav .wrap{gap:5px;width:100%}
+nav select{flex:1}
+#sites{grid-template-columns:repeat(4,minmax(0,1fr))}
+.stats{grid-template-columns:repeat(2,1fr);gap:9px}
+.tabset button,.pager button,#summary button{padding:5px 8px;font-size:12px}
+#lenses .row{padding:6px}
+#lenses .row .mini{display:none}
+#timeline{gap:4px;padding:7px}
+#timeline .mini{font-size:11px}
+#timeline b{font-size:13px}
+.mini,.help,footer{font-size:12px}
+#measures b{font-size:14px}
+table{font-size:12px}
+th{font-size:11px}
+td,th{padding:6px 2px}
+#alertCounts{font-size:12px}
+#frameBar button{flex-basis:10%}
+#allTests table{font-size:12px}
+.comparison{gap:10px}
+}
+@media(max-width:350px){
+.card{padding:10px}
+#lenses .badge{font-size:10px}
+#lenses b{font-size:12px}
+#lenses h3:before{width:6px;height:6px;margin-right:3px}
+#timeline{grid-template-columns:1fr 1fr}
+#timeline>div:last-child{grid-column:1/-1}
+#timeline>div:last-child b{display:inline;margin-left:8px}
+#sites{gap:4px}
+#sites button{font-size:12px}
+}
+</style>
+</head>
+<body>
+<header><nav>
+ <div class="line"><b>P30W</b><span>离线仿真 · C0-HW0D3</span></div>
+ <div class="wrap"><button id="prev" aria-label="上一张地图">←</button><select id="site" aria-label="地图"></select><button id="next" aria-label="下一张地图">→</button></div>
+</nav></header>
+<main>
+<section class="top">
+ <div><h1>双摄场景复盘</h1><p class="help" id="intro"></p></div>
+ <div class="stats">
+  <div>流程完成<strong id="done"></strong></div>
+  <div>已存双摄帧对<strong id="pairs"></strong></div>
+  <div>前摄红标帧<strong id="alerts0"></strong></div>
+  <div>后摄红标帧<strong id="alerts1"></strong></div>
+ </div>
+</section>
+<div class="layout">
+<article id="viewer" class="card">
+ <div class="head"><div><p id="category"></p><h2 id="title"></h2></div><div id="tests" class="tabset"></div></div>
+ <div id="lenses">
+  <figure class="lens">
+   <div class="row"><h3>前摄</h3><span class="badge" id="flag0"></span></div>
+   <button data-lens="0" aria-label="放大前摄图像"><img id="img0" alt="前摄仿真关键帧"></button>
+   <div class="row"><b id="exp0"></b><span class="mini">水平视场约 74.76°</span></div>
+  </figure>
+  <figure class="lens">
+   <div class="row"><h3>后摄</h3><span class="badge" id="flag1"></span></div>
+   <button data-lens="1" aria-label="放大后摄图像"><img id="img1" alt="后摄仿真关键帧"></button>
+   <div class="row"><b id="exp1"></b><span class="mini">水平视场约 74.17°</span></div>
+  </figure>
+ </div>
+ <div id="controls">
+  <div class="panel"><span id="time"></span>
+    <div class="pager"><button id="back" aria-label="上一组关键帧">上一组</button><span id="index"></span><button id="forward" aria-label="下一组关键帧">下一组</button></div>
+  </div>
+  <div id="frameBar" role="group" aria-label="按时间先后选择双摄关键帧"></div>
+  <div class="panel"><span class="mini">每格按前、后摄标色，红为标记，黄为无效。间隔随采样而变。</span><div class="marks"><button id="alert">下一组红标</button><button id="invalid">下一组无效</button><button id="lock">下一组未许可</button></div></div>
+  <div id="timeline">
+   <div><span class="mini">配对时隙</span><b id="stamp"></b></div>
+   <div><span class="mini">成对就绪</span><b id="ready"></b></div>
+   <div><span class="mini">较前摄晚</span><b id="delay"></b></div>
+  </div>
+  <p id="notice" class="help"></p>
+  <div class="panel" id="seenBox"><p class="help" id="seen"></p><div class="wrap"><button id="jumpSeen">查看已读帧</button><button id="jumpRead">查看读到本帧时</button></div></div>
+ </div>
+</article>
+<article class="card" id="mapBox">
+ <div class="head"><h2>机身位姿</h2><span class="mini" id="roomSize"></span></div>
+ <div id="mapContent">
+  <svg id="map" viewBox="0 0 1800 1200" role="img" aria-label="车间地图、全程路径、当前机身朝向与双摄视角">
+   <defs><pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M0 100V0H100" stroke="#345669" stroke-width="2" fill="none"/></pattern></defs>
+   <g id="room"></g><polyline id="route" fill="none" stroke="#dfecfa" stroke-width="7" stroke-dasharray="16 13" stroke-linejoin="round"/>
+   <g id="pins"></g>
+   <g id="robot">
+    <path id="frontCone" fill="#4bf7dc" fill-opacity=".24" stroke="#4bf7dc" stroke-width="4"/>
+    <path id="rearCone" fill="#ffb346" fill-opacity=".21" stroke="#ffb346" stroke-width="4"/>
+    <rect x="-50" y="-31" width="100" height="62" rx="10" fill="#fffff0" stroke="#0c2530" stroke-width="5"/>
+    <path d="M-20 -19 L29 0 -20 19 -6 0 Z" fill="#0b4651"/>
+   </g>
+  </svg>
+  <div class="mapkey"><b>前摄</b><b>后摄</b><span>全程轨迹</span>每格 1 m</div>
+ </div>
+ <section class="detail">
+  <p class="mini" id="world"></p><p id="position"></p>
+  <p class="mini">按首组朝向计算，前、左和逆时针为正。位置来自仿真机身，航向取控制观测。扇形只示方向与视场。</p>
+  <hr>
+  <div class="row"><h3>时隙对应的控制观测</h3><span class="badge" id="permit"></span></div>
+  <div id="measures"><div><span>前向 m/s</span><b id="vx"></b></div><div><span>左向 m/s</span><b id="vy"></b></div><div><span>角速 rad/s</span><b id="w"></b></div></div>
+  <div class="row"><span class="help">机身实际水平速度</span><span id="velocity"></span></div><p id="residual" class="help" hidden></p>
+  <hr>
+  <div class="row"><h3>整条任务</h3><span class="badge" id="result"></span></div>
+  <p id="receipt" class="help"></p><p id="reason"></p>
+ </section>
+</article>
+</div>
+<section class="card" id="compare">
+ <div class="head"><h2>当前任务的画面变化</h2><span id="alertCounts" class="help"></span></div>
+ <div class="comparison">
+  <div class="old"><img id="old" alt="上一轮 W101 空场首对的固定背景"><div><h3>上轮固定背景</h3><p class="help">W101 空场首对<br>前后摄像素相同</p></div></div>
+  <table><thead><tr><th>镜头</th><th>上轮同图</th><th>本轮全程</th><th>20 s 起</th><th>红标帧</th><th>无效帧</th></tr></thead><tbody id="changes"></tbody></table>
+ </div>
+ <p id="comparisonNote" class="help">比例按同一镜头相邻两帧中至少一个像素变化的次数计算，使用全量记录。缺少对照或时段时显示「—」。红标与无效判读分别记 1、2，按原帧计数。空场纹理也可能触发无效判读，流程完成仍可能经历误停。</p>
+ <details id="inspect"><summary>对照每组关键帧、控制读数与速度</summary>
+ <div id="observations" role="region" aria-label="所选任务关键帧明细" tabindex="0">
+  <table><thead><tr><th>组</th><th>时隙 s</th><th>成像判读</th><th>已读时隙 s</th><th>已读判读</th><th>许可</th><th>前向 m/s</th><th>左向 m/s</th><th>转速 rad/s</th><th>机身 m/s</th></tr></thead><tbody id="samples"></tbody></table>
+ </div>
+ <p class="help">成像和已读判读均按前摄、后摄排列。0 为未报红标，1 为红标，2 为无效。「—」表示本场数据缺失或尚未送达。点击组号查看画面。表内只列关键时刻，不据此推断完整停车时长。</p>
+ </details>
+</section>
+<section class="card listing">
+ <div class="head"><h2>地图与任务</h2><div class="tabset" id="filters"><button data-filter="all">全部</button><button data-filter="open">流程未完成</button><button data-filter="rear">后摄有红标</button></div></div>
+ <div id="sites"></div>
+ <p class="help" id="legend">每格从左到右为空场、单穿、后向。绿色为流程完成，橙色为未完成，灰色为无记录。</p>
+ <div id="allTests"><table><thead><tr><th>任务</th><th>流程完成</th><th>双摄帧对</th><th>前摄红标</th><th>后摄红标</th><th>未完成</th></tr></thead><tbody id="summary"></tbody></table></div>
+ <p class="help" id="invalidSummary" style="margin-top:9px"></p>
+ <details><summary>核对原始摘要和当前帧</summary><div id="evidenceList"></div></details>
+</section>
+<footer>本页展示 MuJoCo 离线仿真的双摄关键帧，沿用上一轮地图。前后水平视场约 74.76° 和 74.17°，按本台历史数据拟合，光心与朝向为仿真假设，未经原厂标定。每路 96 × 54 RGB，10 Hz。控制读取跳转只覆盖本页选取的关键帧。红标只表示模拟标志物判读。撤销许可后速度指令可能仍在减小，机身是否停稳需单独核对。未核验实机感知、人员检测或现场制动。</footer>
+</main>
+<dialog id="zoom"><div class="row"><h2 id="zoomTitle"></h2><button id="close">关闭</button></div><img id="photo" alt="放大的仿真关键帧"><p class="help" id="zoomTime"></p><code id="zoomDigest"></code></dialog>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+'use strict'
+const $=id=>document.getElementById(id),all=selector=>Array.from(document.querySelectorAll(selector))
+const db=JSON.parse($('data').textContent),sites=db.sites,tests=db.tests,ids=Object.keys(sites)
+const active=ids.filter(k=>Object.keys(sites[k].runs).length)
+const tasks=active.flatMap(k=>tests.map(x=>sites[k].runs[x]).filter(Boolean))
+const lens=['前摄','后摄'],flags=['未报红标','红标','无效'],tones=['good','bad','warn']
+const out=(id,x)=>{$(id).textContent=x}
+const label=(id,text,tone)=>{out(id,text);$(id).dataset.state=tone}
+const node=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n}
+const press=(e,v)=>e.setAttribute('aria-pressed',String(v))
+const count=(rows,get)=>rows.reduce((n,v)=>n+Number(get(v)),0)
+const total=(rows,get)=>count(rows,get).toLocaleString('en-US')
+const completion=rows=>rows.length?count(rows,r=>r.complete)+'/'+rows.length:'—'
+const ms=x=>x==null?'—':Number(x.toFixed(2))+' ms'
+const seconds=x=>(x/1000).toFixed(1)+' s'
+const pct=x=>x==null?'—':(100*x).toFixed(2)+'%'
+const fixed=(x,p=3)=>x==null?'—':x.toFixed(p)
+const degree=x=>fixed(x*180/Math.PI,1)+'°'
+const png=hash=>'data:image/png;base64,'+db.images[hash]
+const svg=(tag,attrs,text)=>{
+ const e=document.createElementNS('http://www.w3.org/2000/svg',tag)
+ for(const [key,v] of Object.entries(attrs))e.setAttribute(key,v)
+ if(text!=null)e.textContent=text
+ return e
+}
+const labels={complete:'已走完预定流程。',hold_timeout:'暂停超时，转入复核。',action_timeout:'动作超时，转入复核。',
+ geometry_outside_arrival:'到位几何复核未通过。',drift_rotation:'转向漂移，转入复核。',panel_alarm:'面板告警，停止签收。',
+ panel_unreadable:'面板判读失败。',localization_conflict:'定位冲突，转入复核。'}
+let code,mode,site,run,frame,index
+out('intro',active.length+' 张地图 · '+tasks.length+' 条任务 · '+total(tasks,r=>r.frames.length)+' 组关键帧。流程完成不等于验收通过。')
+out('done',completion(tasks))
+out('pairs',total(tasks,r=>r.pairs))
+const counts=tests.map(k=>{
+ const rows=tasks.filter(r=>r.test===k)
+ return k+' '+(!rows.length||rows.some(r=>!r.invalid)?'—':lens.map((_,i)=>total(rows,r=>r.invalid[i])).join(' / '))
+})
+out('invalidSummary','无效帧数按前摄 / 后摄列出。'+counts.join('，')+'。此表按流程终点统计，未判定各项验收是否通过。')
+for(const i of [0,1])out('alerts'+i,total(tasks,r=>r.alerts[i]))
+$('old').src='data:image/png;base64,'+db.previous.image
+const siteButtons={},modeButtons={}
+for(const t of tests){
+ const b=node('button',t);b.dataset.test=t;b.onclick=()=>choose(code,t)
+ $('tests').append(b);modeButtons[t]=b
+ const rows=tasks.filter(a=>a.test===t),fails=rows.filter(a=>!a.complete)
+ const tr=$('summary').insertRow()
+ for(const v of [t,completion(rows),total(rows,r=>r.pairs),total(rows,r=>r.alerts[0]),total(rows,r=>r.alerts[1])])tr.insertCell().textContent=v
+ const sel=tr.insertCell()
+ if(!fails.length){sel.textContent=rows.length?'0':'—';continue}
+ const locate=node('button','定位 '+fails.length)
+ locate.onclick=()=>{const i=fails.findIndex(a=>a.site===code&&mode===t);choose(fails[(i+1)%fails.length].site,t,true)}
+ sel.append(locate)
+}
+for(const id of ids){
+ const a=sites[id],b=node('button',id),bar=node('span')
+ b.dataset.site=id;siteButtons[id]=b;b.disabled=!active.includes(id)
+ for(const k of tests){
+  const led=node('i'),r=a.runs[k]
+  if(r)led.className=r.complete?'done':'review'
+  bar.append(led)
+ }
+ b.title=a.label+' · '+tests.map(k=>k+' '+(!a.runs[k]?'无记录':a.runs[k].complete?'流程完成':'未完成')).join(' / ')
+ b.setAttribute('aria-label',id+' '+b.title)
+ b.append(bar);b.onclick=()=>choose(id,mode,true);$('sites').append(b)
+ const opt=new Option(id+' · '+a.family,id)
+ opt.disabled=b.disabled;$('site').add(opt)
+}
+for(const b of all('#filters button')){
+ b.onclick=()=>{
+  for(const a of all('#filters button'))press(a,b===a)
+  const key=b.dataset.filter
+  for(const id of ids){
+   const rows=Object.values(sites[id].runs)
+   siteButtons[id].hidden=!(key==='all'||rows.some(r=>key==='open'?!r.complete:r.alerts[1]>0))
+  }
+  out('legend',all('#sites button:not([hidden])').length+' / '+ids.length+' 张。每格依次为空场、单穿、后向。绿色为流程完成，橙色为未完成，灰色为无记录。')
+ }
+}
+document.querySelector('[data-filter=all]').click()
+$('site').onchange=e=>choose(e.target.value,mode)
+$('prev').onclick=()=>choose(active[(active.indexOf(code)+active.length-1)%active.length],mode)
+$('next').onclick=()=>choose(active[(active.indexOf(code)+1)%active.length],mode)
+const red=f=>f.flags.includes(1),invalid=f=>f.flags.includes(2),blocked=f=>f.permit===0||f.permit===false
+function cycle(test){
+ const n=run.frames.length
+ for(let j=1;j<=n;j++){const k=(index+j)%n;if(test(run.frames[k])){show(k);return}}
+}
+$('back').onclick=()=>show(index-1)
+$('forward').onclick=()=>show(index+1)
+$('alert').onclick=()=>cycle(red)
+$('lock').onclick=()=>cycle(blocked)
+$('invalid').onclick=()=>cycle(invalid)
+$('frameBar').onkeydown=e=>{
+ if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return
+ e.preventDefault()
+ show(e.key==='Home'?0:e.key==='End'?run.frames.length-1:index+(e.key==='ArrowLeft'?-1:1))
+ $('frameBar').children[index].focus()
+}
+function choose(id,test,scroll=false){
+ code=id;site=sites[id]
+ mode=site.runs[test]?test:tests.find(k=>site.runs[k])
+ run=site.runs[mode]
+ $('site').value=id
+ for(const k of ids)press(siteButtons[k],k===id)
+ for(const k of tests){modeButtons[k].disabled=!site.runs[k];press(modeButtons[k],k===mode)}
+ out('category',site.family+' / '+mode+' · '+seconds(run.end_ms))
+ out('title',code+' · '+site.label)
+ label('result',run.complete?'流程完成':'未完成',run.complete?'neutral':'warn')
+ out('receipt','动作签收 '+run.signed+' / '+run.steps+' · 全程 '+run.pairs.toLocaleString('en-US')+' 对')
+ out('reason',run.complete?'流程完成不代表全程无误停。':labels[run.reason]||run.reason)
+ $('frameBar').replaceChildren()
+ $('samples').replaceChildren()
+ for(const [i,f] of run.frames.entries()){
+  const b=node('button',i+1),bar=node('span')
+  b.dataset.frame=i
+  for(const v of f.flags){
+   const mark=node('i')
+   mark.className=['','alert','unknown'][v];bar.append(mark)
+  }
+  b.append(bar)
+  b.title=seconds(f.t)+' · 前摄'+flags[f.flags[0]]+' / 后摄'+flags[f.flags[1]]
+  b.setAttribute('aria-label','第 '+(i+1)+' 组 '+b.title)
+  b.onclick=()=>show(i);$('frameBar').append(b)
+  const row=$('samples').insertRow(),go=node('button',i+1)
+  go.dataset.group=i
+  go.onclick=()=>{show(i);$('viewer').scrollIntoView({block:'start'})}
+  row.insertCell().append(go)
+  const vote=values=>{
+   const cell=row.insertCell()
+   cell.textContent=values?values.join(' / '):'—'
+   if(values)cell.className=values.includes(1)?'alert':values.includes(2)?'unknown':''
+  }
+  row.insertCell().textContent=fixed(f.t/1000,1);vote(f.flags)
+  row.insertCell().textContent=f.seen_t==null?'—':fixed(f.seen_t/1000,1)
+  vote(f.seen_t==null?null:f.seen_flags)
+  row.insertCell().textContent=f.permit==null?'—':f.permit?'允许':'未许可'
+  for(const value of [...(f.cmd||[null,null,null]),f.speed])row.insertCell().textContent=fixed(value)
+ }
+ $('alert').disabled=!run.frames.some(red)
+ $('lock').disabled=!run.frames.some(blocked)
+ $('invalid').disabled=!run.frames.some(invalid)
+ $('changes').replaceChildren()
+ for(const i of [0,1]){
+  const row=$('changes').insertRow()
+  const vals=[lens[i],pct(run.old_change?.[i]),pct(run.change[i]),pct(run.tail_change?.[i]),run.alerts[i],run.invalid?.[i]??'—']
+  for(const x of vals)row.insertCell().textContent=x
+  row.cells[2].className='now'
+ }
+ out('alertCounts',code+' · '+mode+' · 每路 '+run.pairs.toLocaleString('en-US')+' 帧')
+ drawMap()
+ const first=run.frames.findIndex(run.frames.some(red)?red:invalid)
+ show(first<0?0:first)
+ if(scroll)window.scrollTo(0,0)
+}
+function xy(x,y){return [x*100,(site.size[1]-y)*100]}
+function drawMap(){
+ const [w,h]=site.size.map(v=>v*100)
+ out('roomSize',site.size.join(' × ')+' m')
+ $('map').setAttribute('viewBox','-38 -38 '+(w+76)+' '+(h+76))
+ const room=$('room'),pins=$('pins')
+ room.replaceChildren(svg('rect',{width:w,height:h,fill:'url(#grid)',stroke:'#7b97a3','stroke-width':4}))
+ for(const [x,y,X,Y] of site.boxes){
+  room.append(svg('rect',{x:x*100,y:h-Y*100,width:(X-x)*100,height:(Y-y)*100,fill:'#54757e',stroke:'#86a3a8','stroke-width':3,rx:5}))
+ }
+ $('route').setAttribute('points',run.path.map(p=>xy(...p).map(v=>v.toFixed(2)).join(',')).join(' '))
+ pins.replaceChildren()
+ for(const [i,p] of [site.start,...site.points].entries()){
+  const [x,y]=xy(...p)
+  pins.append(svg('circle',{cx:x,cy:y,r:33,fill:'#143849',stroke:'#d9f1ef','stroke-width':5}),svg('text',{x,y},i||'起'))
+ }
+ for(const [i,angle] of [74.76,74.17].entries()){
+  const k=i?-1:1,a=angle*Math.PI/360,d=k*(43+246*Math.cos(a)),v=246*Math.sin(a)
+  $(i?'rearCone':'frontCone').setAttribute('d','M '+k*43+' 0 L '+d+' '+v+' A 246 246 0 0 '+i+' '+d+' '+(-v)+' Z')
+ }
+}
+function show(i){
+ const fs=run.frames
+ index=Math.max(0,Math.min(i,fs.length-1))
+ frame=fs[index]
+ $('back').disabled=index===0;$('forward').disabled=index===fs.length-1
+ for(const b of all('#frameBar button'))press(b,+b.dataset.frame===index)
+ for(const row of $('samples').rows)row.classList.toggle('current',row.sectionRowIndex===index)
+ out('index',(index+1)+' / '+fs.length)
+ out('time',seconds(frame.t)+' / '+seconds(run.end_ms))
+ for(const c of [0,1]){
+  $('img'+c).src=png(frame.shots[c])
+  label('flag'+c,flags[frame.flags[c]],tones[frame.flags[c]])
+  out('exp'+c,ms(frame.exposure[c]))
+ }
+ const t=frame.t,r=frame.ready,p=frame.permit
+ out('stamp',ms(t));out('ready',ms(r));out('delay',ms(r==null?null:r-t))
+ const why=r==null?'这一对的就绪时刻未记录。':r>run.end_ms?'任务结束后这对图像才就绪。':!frame.available?'此时这对图像尚未就绪。':'就绪时间无法单独证明控制器已读取。'
+ out('notice','后摄比前摄早曝光 4 ms。'+why+'单镜预告可先于双摄配对触发制动。按 100 ms 时隙抽取的关键帧可能跳过首次制动的控制周期。')
+ const seen=frame.seen_t,alerts=frame.seen_flags
+ const previous=fs.findIndex(f=>f.t===seen)
+ $('jumpSeen').hidden=previous<0
+ $('jumpSeen').onclick=()=>{if(previous>=0)show(previous)}
+ const read=fs.findIndex(f=>f.seen_t===t)
+ $('jumpRead').hidden=read<0
+ $('jumpRead').onclick=()=>{if(read>=0)show(read)}
+ const reading=alerts?lens.map((name,j)=>name+flags[alerts[j]]).join(' · '):'未记录判读'
+ out('seen',seen==null?'控制尚未读到本场帧对':'控制已读时隙 '+ms(seen)+' · '+reading)
+ label('permit',p==null?'许可未记录':p?'允许执行':'未许可',p==null?'neutral':p?'good':'warn')
+ for(const [j,id] of ['vx','vy','w'].entries())out(id,fixed(frame.cmd?.[j]))
+ const residual=blocked(frame)&&frame.cmd?.some(x=>x!==0)
+ out('residual',residual?'当前未许可，速度指令尚未归零。':'')
+ $('residual').hidden=!residual
+ out('velocity',frame.speed==null?'—':fixed(frame.speed)+' m/s')
+ const rel=frame.relative
+ out('position',rel?'相对首帧 '+fixed(rel[0],2)+' / '+fixed(rel[1],2)+' m · '+degree(rel[2]):'相对位姿未记录')
+ $('robot').setAttribute('visibility',frame.pose?'visible':'hidden')
+ if(frame.pose){
+  const [x,y,h]=frame.pose
+  $('robot').setAttribute('transform','translate('+xy(x,y).join(' ')+') rotate('+(-h*180/Math.PI)+')')
+  out('world','地图位姿 '+fixed(x,2)+' / '+fixed(y,2)+' m · '+degree(h))
+ }else out('world','位姿未记录')
+ $('evidenceList').replaceChildren()
+ for(const [k,v] of [['任务',code+' / '+mode+' / '+run.reason],['轨迹 SHA-256',run.trace],['前摄 PNG',frame.shots[0]],['后摄 PNG',frame.shots[1]],['看板.json',db.source],['上轮 W101 空场 RGB 归档',db.previous.source],['上轮固定背景 RGB 像素',db.previous.pixels],['上轮 画面.csv',db.previous.scores]]){
+  $('evidenceList').append(node('p',k),node('code',v))
+ }
+}
+for(const button of all('[data-lens]'))button.onclick=()=>{
+ const i=+button.dataset.lens
+ $('photo').src=png(frame.shots[i])
+ out('zoomTitle',code+' · '+mode+' · '+lens[i])
+ out('zoomTime','模拟曝光 '+ms(frame.exposure[i])+' · '+flags[frame.flags[i]]+' · 96 × 54 RGB')
+ out('zoomDigest',frame.shots[i]);$('zoom').showModal()
+}
+$('close').onclick=()=>$('zoom').close()
+const start=tasks.find(r=>r.test==='后向'&&r.frames.some(f=>f.flags[1]===1))||tasks.find(r=>r.frames.some(red))||tasks[0]
+choose(start.site,start.test)
+</script>
+</body></html>

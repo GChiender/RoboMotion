@@ -1,0 +1,63 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>巡检复核 · P30W</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.56 system-ui,sans-serif;color:#122f3c;background:#f4f6f7;margin:0}
+main{max-width:1140px;margin:auto;padding:22px}h1{font-size:28px;margin:6px 0}h2{font-size:18px;margin:4px 0 10px}
+aside,small,p{color:#496572}p{margin:6px 0 14px}b{color:#066e63}aside{font-size:14px}
+select,button{border:1px solid #aec1c6;line-height:1.4;border-radius:7px;background:white;font:inherit;color:inherit;padding:6px;cursor:pointer;max-width:100%}
+button{padding:6px 14px}button:hover{background:#daeae9}nav{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:15px 0}
+section{border:1px solid #dce5e8;background:white;border-radius:13px;padding:18px;min-width:0}
+.cols{display:grid;grid-template-columns:1.07fr 1fr;gap:14px;margin-bottom:14px}
+svg{display:block;width:100%;height:275px}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap}th,td{text-align:right;padding:5px 8px;border-bottom:1px solid #edf1f3}th{font-size:13px;color:#496572}td:first-child,th:first-child{text-align:left}
+.yes{color:#006956;background:#e8f7f4}.no{color:#973e17;background:#fff1db}.wrap{overflow:auto}
+@media(max-width:790px){.cols{grid-template-columns:1fr}main{padding:10px}section{padding:12px}h1{font-size:22px}table{font-size:14px}}
+</style>
+<main><b>ROBODOG　 /　 P30W-C0-HW0D3　 /　 离线仿真</b>
+<h1>巡检暂停后，哪些条件允许继续？</h1>
+<aside>60 张平面图 · 2 条建议路径 · 2,696 次暂停 · 10,784 次无效确认均被拒绝。地图下方另列失联后的物理仿真。</aside>
+<nav><label>布局 <select id="site"></select></label><button id="next">下一张</button>
+<label>建议路径 <select id="mode"><option value="hybrid">混合架构</option><option value="gpt">GPTAgent</option></select></label></nav>
+<div class="cols"><section><h2 id="name"></h2><p id="desc"></p>
+<svg id="drawing" role="img" aria-label="已知障碍和规划路线"></svg>
+<small>绿色为起点和规划线，蓝色为巡点，橙圈为当前动作目标。仅显示规划位置。</small></section>
+<section><h2>逐动作回执</h2>
+<nav><select aria-label="动作" id="step"></select><button id="advance">下一项</button></nav>
+<div class="wrap"><table><thead><tr><th>观察条件</th><th>任务时钟 / ms</th><th>结果</th></tr></thead><tbody id="events"></tbody></table></div>
+<p>恢复须连续净空 2 秒，再用同一拍的成功确认和独立位姿核对。离线脚本提供建议、位姿和回执，时间为测试时钟。</p></section></div>
+<section><h2>失联后再观察 30 秒</h2><p id="summary"></p>
+<div class="wrap"><table><thead><tr><th>故障</th><th>动力学</th><th>制动</th><th>最大偏移 / mm</th><th>航向变化 / °</th><th>停稳后再超线</th></tr></thead><tbody id="park"></tbody></table></div>
+<p>每张图 8 次首段故障试验，全程挂起，无新运动许可。最大偏移与航向变化相对原档结束时刻。速度越线按平面 10 mm/s 或角速度 0.05 rad/s 判定。</p>
+<aside>两组试验共享布局。下表的 MuJoCo 故障试验没有恢复任务，和上方的脚本回执试验分别计数。未接真机、在线模型或真实相机。</aside></section>
+</main>
+<script>
+const data=/*DATA*/, el=id=>document.getElementById(id), ids=Object.keys(data).sort()
+const site=el('site'),mode=el('mode'),step=el('step'),fmt=n=>n.toFixed(3)
+const zh={range:'净空缺失',operator:'人工暂停',stale:'旧回执',missing:'无定位',offset:'偏移 81 mm',action:'动作不符',mission:'任务不符',index:'序号不符',site:'站点不符',yaw:'航向偏差',speed:'未停稳',past_pose:'位姿过期',future_pose:'未来位姿',missing_ack:'缺成功确认',source:'来源不符',clock:'时钟不符',map_route:'地图路线不符',confirmed:'当前到位证明',navigate:'移动',inspect:'巡点取证',return_home:'返航'}
+ids.forEach(id=>site.add(new Option(id+'  '+data[id].label,id)))
+function detail(){
+ const m=data[site.value], steps=m[mode.value], s=steps[+step.value], [w,h]=m.size, svg=el('drawing')
+ svg.setAttribute('viewBox',[-.2,-.2,w+.4,h+.4].join(' '))
+ const rect=(x,y,X,Y,c)=>'<rect x="'+x+'" y="'+(h-Y)+'" width="'+(X-x)+'" height="'+(Y-y)+'" fill="'+c+'"/>'
+ const circle=([x,y],r,c)=>'<circle cx="'+x+'" cy="'+(h-y)+'" r="'+r+'" fill="'+c+'"/>'
+ const path=[m.start,...steps.map(x=>x.slice(1,3))].map(([x,y])=>x+','+(h-y)).join(' ')
+ svg.innerHTML=rect(0,0,w,h,'#edf3f5')+m.boxes.map(z=>rect(...z.slice(0,4),'#a3b4bf')).join('')+
+ '<polyline points="'+path+'" stroke="#007368" fill="none" stroke-width=".09"/>'+circle(m.start,.22,'#007368')+
+ m.points.map(z=>circle(z,.23,'#396cb9')).join('')+'<circle cx="'+s[1]+'" cy="'+(h-s[2])+'" r=".42" stroke="#dd682a" stroke-width=".14" fill="none"/>'
+ el('events').innerHTML=s[3].map(([t,k,status])=>'<tr class="'+(k==='confirmed'?'yes':'')+'"><td>'+zh[k]+'</td><td>'+t+'</td><td>'+({PAUSED:'暂停',HOLD:'拦截',COMPLETED:'完成路线',STEP_DONE:'通过'}[status]||status)+'</td></tr>').join('')
+}
+function show(){
+ const m=data[site.value]
+ el('name').textContent=m.label+'　'+m.size.join(' × ')+' m'
+ el('desc').textContent=m.family+'  /  '+m.challenge
+ step.replaceChildren()
+ m[mode.value].forEach(([k],i)=>step.add(new Option((i+1)+' / '+m.steps+'　'+zh[k],i)))
+ el('summary').textContent='首次停稳后又有 '+m.park.filter(x=>x[5]).length+' 次超线，其中续算才发现 '+m.park.filter(x=>x[6]).length+' 次。观察结束时 8 次均停稳。'
+ el('park').innerHTML=m.park.map(([model,f,b,x,y,l,e])=>'<tr class="'+(l?'no':'')+'"><td>'+(f==='gpt'?'心跳中断':'后摄缺帧')+'</td><td>'+model.toUpperCase()+'</td><td>'+(b==='ramp'?'8 → 12':'固定 12')+'</td><td>'+fmt(x)+'</td><td>'+fmt(y)+'</td><td>'+(e?'延长期':l?'原窗口':'无')+'</td></tr>').join('')
+ detail()
+}
+site.onchange=mode.onchange=show;step.onchange=detail
+el('next').onclick=()=>{site.selectedIndex=(site.selectedIndex+1)%ids.length;show()}
+el('advance').onclick=()=>{step.selectedIndex=(step.selectedIndex+1)%step.length;detail()}
+site.value='P46';show()
+</script></html>

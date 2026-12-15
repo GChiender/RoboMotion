@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>P30W · 到点与余转对照</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#15323c;background:#f2f5f3;font:15px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{max-width:1270px;margin:auto;padding:18px 24px}
+header{background:#11353b;color:white;border-bottom:4px solid #75c7b9}
+h1,h2,h3,p{margin:0}h1{font-size:26px}h2{font-size:20px}h3{font-size:17px}
+small,footer{font-size:14px;color:#49616c}
+header small{color:#bee0dc}
+.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px}
+nav{display:grid;grid-template-columns:1fr 1.7fr 1.5fr auto;gap:10px;align-items:end;margin-bottom:14px}
+button,select{font:inherit;color:inherit;background:white;border:1px solid #a8bdb6;border-radius:6px;padding:5px 11px;cursor:pointer;min-height:40px;min-width:0;max-width:100%}
+select{display:block;width:100%;overflow:hidden;text-overflow:ellipsis}
+button[aria-pressed=true]{background:#086759;color:white;border-color:#086759}
+button:disabled{opacity:.45;cursor:default}
+button:hover{border-color:#06705e}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #b95613;outline-offset:2px}
+section{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:13px 0}
+article,.card,aside{min-width:0;padding:15px;border:1px solid #d0ded8;background:white;border-radius:9px}
+#stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.card{border-top:4px solid var(--color);padding:12px 15px}
+.card h3,.card strong{color:var(--color)}
+.card strong{font-size:20px}
+.bad{color:#a83712}.ok{color:#076352}
+#summary{font-size:14px}
+#map,#line{width:100%;display:block;margin:8px 0}
+#seek{width:100%;margin:5px 0;accent-color:#106f64}
+#legend{display:flex;gap:10px;flex-wrap:wrap;font-size:14px}
+#cursor span{font-weight:650}
+#breakdown{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:11px 0}
+#breakdown>div{padding:10px 13px;background:#f3f7f6;border-radius:6px;border-left:4px solid var(--color)}
+#foot{overflow-wrap:anywhere;font-size:13px}
+footer{margin-top:15px}
+summary{cursor:pointer}
+[hidden]{display:none!important}
+@media(max-width:915px){
+ nav,section,#breakdown{grid-template-columns:minmax(0,1fr)}
+ nav label{display:flex;gap:8px;align-items:center;white-space:nowrap}
+ nav select{width:0;flex:1}
+ main,header>div{padding:12px 14px}
+ h1{font-size:21px}h2{font-size:18px}
+ #stats{gap:6px}
+ .card{padding:9px;font-size:14px}.card strong{font-size:17px}
+ .card h3{font-size:15px}
+ .card small{font-size:13px}
+ article,aside{padding:11px}
+ nav>div{display:flex;gap:6px}nav button{flex:1}
+}
+</style></head>
+<body>
+<header><div class="row"><div><small>P30W　/　离线 MuJoCo · 空场</small><h1>到点与余转对照</h1></div><div><b>32 个布局　·　96 条轨迹</b><br><small>实机未验证　/　无动态目标</small></div></div></header>
+<main>
+<nav aria-label="选择地图与任务">
+<label>筛选<select id="filter"><option value="all">全部地图</option><option value="diff">判定有差异</option><option value="fail">有中止或未通过</option><option value="pass">三组均通过</option></select></label>
+<label>布局<select id="mapId"></select></label>
+<label>相同任务序号<select id="step"></select></label>
+<div><button id="prev">上一图</button> <button id="next">下一图</button> <button id="reset">重置</button></div>
+</nav>
+<p id="empty" hidden>没有匹配地图，请调整筛选。</p>
+<div id="content">
+<div class="row" style="margin:10px 0"><h2 id="title"></h2><small id="summary"></small></div>
+<div id="stats"></div>
+<section>
+<article>
+<div class="row"><h3>实际仿真轨迹</h3><select id="highlight" style="width:140px" aria-label="突出显示策略"><option value="-1">叠加三组</option><option value="0">直线保持</option><option value="1">限时差动</option><option value="2">预判差动</option></select></div>
+<canvas id="map" width="1440" height="1080" role="img" aria-label="轨迹图"></canvas>
+<small>H 起点与家点　①②③ 巡检站　◎ 当前目标　× 中止终点<br>黄色为规划禁行区，每格 1 m。轨迹相同时线条重叠，可单选查看。</small>
+</article>
+<article>
+<div class="row"><h3>回零后航向变化</h3><div><button id="issue">定位中止</button> <button id="peak">最大余转</button> <button id="home">归位</button></div></div>
+<div id="legend"></div>
+<canvas id="line" width="1440" height="780" role="img" aria-label="相对航向变化"></canvas>
+<div class="row"><b id="elapsed"></b><div><button id="before">−20 ms</button> <button id="after">+20 ms</button></div></div>
+<input id="seek" aria-label="回零后时间" type="range" min="0" max="1" step="1">
+<div class="row" id="cursor"></div>
+<small>横轴为各组速度指令回零后的秒数，纵轴为相对该时刻的机身航向变化，逆时针为正。圆点标出该步结束。</small>
+</article>
+</section>
+<aside><div class="row"><h3 id="selected"></h3><small id="target"></small></div>
+<div id="breakdown"></div>
+<details><summary>核对口径和来源</summary>
+<p>三组按同图、同任务序号对应。以 20 ms 仿真位姿连续解角。取该步末尾最后一次非零速度指令之后的连续零速段，直到恢复非零指令或记录结束。若跨步延续回零，会标明开始任务。峰值为相对回零航向的最大绝对变化。到点检查角度取定位复核结果，参照任务目标，不能与余转峰值混用。轨迹绘制每 0.4 s 采样并保留分段边界。</p>
+<p>顶部通过数按各组任务表 chosen 汇总。家点距离门槛 80 mm，末航向偏差门槛 5°，还要同时满足原有安全、点检与签收条件。未进最后归位检查的中止任务单列。预判差动为探索比较，使用近期角速度对 0.30 s 后的偏差作估计，未获得未来状态。</p>
+<div id="foot"></div></details></aside>
+</div>
+<footer>仅复盘合成环境下的离线物理仿真，不能推断遇人制动、实机到点或现场巡检能力。页面无设备控制接口。</footer>
+</main>
+<script>
+'use strict';
+const maps=__COMPARISONS__;
+const $=id=>document.getElementById(id),T=(id,v)=>$(id).textContent=v;
+const names=['直线保持','限时差动','预判差动'],colors=['#245a91','#ab4f19','#057469'];
+const fix=(n,d=2)=>n.toFixed(d),degrees=n=>n==null?'—':fix(n)+'°',sec=t=>fix(t/1000)+' s';
+const reasons={drift_rotation:'余转触发复核',geometry_outside_arrival:'到点几何超限',hold_timeout:'停等超时',action_timeout:'动作超时',complete:'任务完成'};
+const totals=names.map((_,i)=>maps.filter(m=>m.cases[i].chosen).length);
+let list=[],m=null,j=0,curves=[],max=0;
+function label(i){
+ const [n,xy,h,isCheck]=m.tasks[i];
+ return '第 '+(i+1)+' 步 · '+(i===m.tasks.length-1?'最终归位':n===3?'返航':isCheck?'点检站 '+(n+1):'前往站 '+(n+1))
+}
+function firstIssue(){
+ const bad=m.cases.filter(r=>!r.chosen).map(r=>r.steps.length-1);
+ return bad.length?Math.min(...bad):-1;
+}
+function largest(){
+ let peak=-1,idx=0;
+ for(const r of m.cases)r.steps.forEach((s,i)=>{if(s.coast&&s.coast.peak>peak){peak=s.coast.peak;idx=i}});
+ return idx;
+}
+function add(id,c,html){
+ const b=document.createElement('div');b.style.setProperty('--color',c);b.innerHTML=html;$(id).append(b);return b
+}
+function dock(v){
+ if(v.steps.length!==m.tasks.length)return '未到家点';
+ if(!v.steps.at(-1).geometry)return '未完成归位检查';
+ if(!v.steps.at(-1).geometry.accepted||!v.docked)return '归位检查失败';
+ return '归位达标';
+}
+function show(site){
+ m=maps.find(v=>v.id===site);
+ $('mapId').value=site;
+ const k=list.indexOf(m);
+ $('prev').disabled=!k;$('next').disabled=k===list.length-1;
+ T('title',site+'　'+m.label);
+ T('summary',m.family+' · 当前 '+(k+1)+' / '+list.length+' 图 · 各组总数按全 32 图统计');
+ $('stats').replaceChildren();$('foot').replaceChildren();
+ m.cases.forEach((r,i)=>{
+   const h=add('stats',colors[i],'<div class="row"><h3>'+names[i]+'</h3><small>总通过 '+totals[i]+'/32</small></div><strong>'+fix(r.length_m)+' m</strong>　'+sec(r.end_ms)+'<br><b class="'+(r.chosen?'ok':'bad')+'">'+(r.chosen?'离线通过':reasons[r.reason]||'未通过')+'</b><br>'+dock(r)+'<br><small>距家点 '+fix(r.home_mm,1)+' mm<br>末航向 '+degrees(r.heading_deg)+'<br>点检 '+r.signed+'/3 · 已签收 '+r.steps.filter(x=>x.accepted).length+'/'+m.tasks.length+'</small>');
+   h.className='card';
+   const q=document.createElement('p');q.textContent=names[i]+'　'+r.reason+'　轨迹 '+r.sha+'　复核 '+r.review;$('foot').append(q);
+ });
+ $('issue').disabled=firstIssue()<0;
+ $('step').replaceChildren(...m.tasks.map((s,i)=>new Option(label(i),i)));
+ pick(firstIssue()<0?largest():firstIssue())
+}
+function pick(i){
+ j=i;$('step').value=j;
+ T('selected',label(i));
+ T('target','目标 ('+m.tasks[i][1].map(v=>fix(v)).join(', ')+') m　航向 '+degrees(m.tasks[i][2]*180/Math.PI));
+ $('breakdown').replaceChildren();
+ curves=m.cases.map((r,k)=>{
+  const s=r.steps[i],c=s?.coast||null;
+  let text='<b>'+names[k]+'</b>';
+  if(!s)text+='<p>本次记录在第 '+r.steps.length+' 步中止，未到该步。</p>';
+  else{
+   const g=s.geometry;
+   text+='<div class="'+(s.accepted?'ok':'bad')+'">'+(s.accepted?'该步已签收':reasons[r.reason]||'未签收')+' · '+sec(s.stop)+'</div>';
+   if(g)text+='<p>到点复核 '+fix(g.mm,1)+' mm / '+degrees(g.deg)+'</p>';
+   else text+='<p>未进入该步到点检查</p>';
+   if(c){
+    text+='<p>余转峰值 <b>'+degrees(c.peak)+'</b> · '+c.peak_ms+' ms</p><p>该步结束余转 '+degrees(c.deg[c.step_end_ms/20])+'</p>';
+    text+='<small>'+(c.inherited?'延续第 '+(c.origin+1)+' 步零速，本步未运动。':'')+'回零 '+sec(c.start)+'，持续 '+(c.until-c.start)+' ms。'+(c.until>s.stop?'包含下一步开始前后的连续零速。':'')+'</small>';
+   }else text+='<small>无可比较的末次回零区间</small>';
+   if(!s.accepted&&r.review_ms!=null)text+='<p>复核触发 '+sec(r.review_ms)+'</p>'
+  }
+  add('breakdown',colors[k],text);
+  return c;
+ });
+ max=Math.max(0,...curves.map(c=>c?c.deg.length-1:0));
+ $('seek').max=max;$('seek').disabled=!max;
+ renderMap();scrub(Math.max(0,...curves.map(c=>c?c.peak_ms/20:0)))
+}
+function renderMap(){
+ const el=$('map'),g=el.getContext('2d'),s=44,x=a=>26+a*s,y=b=>517-b*s,small=el.clientWidth<430;
+ g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,720,540);
+ function rect(b,c){g.fillStyle=c;g.fillRect(x(b[0]),y(b[3]),(b[2]-b[0])*s,(b[3]-b[1])*s)}
+ rect([0,0,15.2,11.2],'#edf3f1');
+ for(let i=1;i<16;i++)rect([i,0,i+.02,11.2],'#c6d4cf');
+ for(let i=1;i<12;i++)rect([0,i,15.2,i+.02],'#c6d4cf');
+ rect([3,2,6.2,9.2],'#ffedbd');
+ m.boxes.forEach(b=>rect(b,'#4a6877'));
+ function dot(a,b,c,key){
+  g.beginPath();g.arc(x(a),y(b),small?18:15,0,2*Math.PI);g.fillStyle=c;g.fill();g.lineWidth=2;g.strokeStyle='#fff';g.stroke();
+  g.font='bold '+(small?23:19)+'px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillStyle='white';g.fillText(key,x(a),y(b))
+ }
+ const active=+$('highlight').value;
+ m.cases.forEach((r,k)=>{
+   if(active!==-1&&k!==active)return;
+   g.strokeStyle=colors[k];g.lineWidth=[7,5,3][k];g.setLineDash(k===1?[14,9]:k===2?[6,11]:[]);
+   g.beginPath();r.path.forEach(([t,a,b],i)=>i?g.lineTo(x(a/1000),y(b/1000)):g.moveTo(x(a/1000),y(b/1000)));g.stroke();g.setLineDash([]);
+ });
+ dot(...m.start,'#19323e','H');m.points.forEach((p,k)=>dot(...p,'#204c54',k+1));
+ const [a,b]=m.tasks[j][1];g.beginPath();g.arc(x(a),y(b),24,0,Math.PI*2);g.strokeStyle='#162c41';g.lineWidth=3;g.stroke();
+ m.cases.forEach((r,k)=>{if(!r.strict&&(active===-1||active===k))dot(...r.steps.at(-1).at,colors[k],'×')});
+ el.setAttribute('aria-label',m.id+' 实际轨迹 '+label(j))
+}
+function scrub(i){
+ i=Math.min(Math.max(i,0),max);$('seek').value=i;$('before').disabled=!i;$('after').disabled=i===max;
+ T('elapsed','回零后 '+i*20+' ms');$('cursor').replaceChildren();
+ const g=$('line').getContext('2d');g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,720,390);
+ const bound=Math.max(1,...curves.map(c=>c?Math.ceil(c.peak):0));
+ const X=t=>76+610*t/Math.max(1,max),Y=v=>174-142*v/bound;
+ function line(a,b,c,d,color,width){
+   g.strokeStyle=color;g.lineWidth=width;g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke()
+ }
+ g.textBaseline='middle';g.font='bold '+($('line').clientWidth<440?23:19)+'px system-ui';g.fillStyle='#455a67';
+ for(let n=-2;n<=2;n++){
+   const a=n*bound/2;line(76,Y(a),686,Y(a),n?'#d3deda':'#748d8d',n?1:2);
+   g.textAlign='right';g.fillText(a+'°',67,Y(a))
+ }
+ g.textAlign='center';
+ for(let n=0;n<=4;n++){
+   const t=n*max/4;line(X(t),32,X(t),317,'#dbe4e1',1);
+   g.fillText(fix(t*.02)+'s',X(t),347)
+ }
+ line(X(i),20,X(i),319,'#122e37',2);
+ curves.forEach((c,k)=>{
+   if(c){
+    g.beginPath();g.strokeStyle=colors[k];g.lineWidth=[6,5,3.5][k];g.setLineDash(k===1?[13,7]:k===2?[6,6]:[]);
+    c.deg.forEach((d,t)=>t?g.lineTo(X(t),Y(d)):g.moveTo(X(0),Y(d)));g.stroke();g.setLineDash([]);
+    const end=c.step_end_ms/20;
+    g.beginPath();g.arc(X(end),Y(c.deg[end]),7,0,2*Math.PI);g.fillStyle=colors[k];g.fill();
+   }
+   const b=document.createElement('span');b.style.color=colors[k];b.textContent=names[k]+' '+degrees(c?.deg[i]);$('cursor').append(b)
+ });
+ if(!max){g.fillStyle='#425c68';g.fillText('没有已记录的回零段',360,122)}
+}
+function filter(){
+ const v=$('filter').value;
+ list=maps.filter(s=>{
+   const n=s.cases.filter(r=>r.chosen).length;
+   return ({all:true,fail:n<3,diff:n>0&&n<3,pass:n===3})[v]
+ });
+ $('mapId').replaceChildren(...list.map(s=>new Option(s.id+' '+s.label,s.id)));
+ $('content').hidden=!list.length;$('empty').hidden=!!list.length;
+ if(list.length)show(list.includes(m)?m.id:list[0].id);
+ else $('prev').disabled=$('next').disabled=true
+}
+$('prev').onclick=()=>show(list[list.indexOf(m)-1].id);$('next').onclick=()=>show(list[list.indexOf(m)+1].id);
+$('step').onchange=()=>pick(+$('step').value);$('filter').onchange=filter;$('mapId').onchange=()=>show($('mapId').value);
+$('issue').onclick=()=>pick(firstIssue());$('peak').onclick=()=>pick(largest());$('home').onclick=()=>pick(m.tasks.length-1);
+$('seek').oninput=()=>scrub(+$('seek').value);$('before').onclick=()=>scrub(+$('seek').value-1);$('after').onclick=()=>scrub(+$('seek').value+1);
+$('highlight').onchange=renderMap;
+$('reset').onclick=()=>{m=null;$('filter').value='all';$('highlight').value=-1;filter()};
+names.forEach((name,i)=>{const b=document.createElement('b');b.textContent=['━ ','┄ ','··· '][i]+name;b.style.color=colors[i];$('legend').append(b)});
+window.addEventListener('resize',()=>{if(list.length){renderMap();scrub(+$('seek').value)}});
+filter();
+</script></body></html>

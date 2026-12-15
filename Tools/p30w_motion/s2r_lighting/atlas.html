@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>P30W · 巡检任务索引</title>
+<style>
+:root{font:14px/1.5 system-ui,"Noto Sans CJK SC",sans-serif;color:#14343e;background:#f3f6f5;font-variant-numeric:tabular-nums;--line:#cededc;--teal:#006b60;--note:#516973}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,figure,pre{margin:0}
+header{background:#123340;color:white}
+nav,main{width:min(1260px,95%);margin:auto}
+nav,.head,.row,.totals,.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+nav,.head,.row,.top{justify-content:space-between}
+nav{padding:14px 0;font-size:13px;color:#c8e8e3}
+nav b{font:700 18px ui-monospace,monospace;letter-spacing:.09em;color:white}
+main{padding:22px 0 30px}
+.top{gap:14px;margin-bottom:17px}
+h1{font-size:clamp(22px,2.2vw,30px)}
+h2{font-size:19px;line-height:1.4}
+h3{font-size:15px}
+.help,footer,small{font-size:13px;color:var(--note)}
+.totals{gap:clamp(16px,3vw,48px)}
+.totals div{padding-left:12px;border-left:2px solid #aacbc4;font-size:12px;color:var(--note)}
+.totals b{display:block;font-size:21px;color:#153440}
+.layout{display:grid;grid-template-columns:minmax(300px,.85fr) minmax(0,2fr);gap:14px;align-items:start}
+aside,#detail{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0;overflow-wrap:anywhere}
+button,input,select{color:inherit;font:inherit;min-width:0;border:1px solid var(--line);border-radius:6px;background:#fff;padding:7px 9px}
+button,select,label{cursor:pointer}
+button:hover{border-color:var(--teal)}
+:focus-visible{outline:3px solid #1c91ce;outline-offset:1px}
+#search,#family{width:100%;display:block;margin-top:9px}
+input[type=checkbox]{accent-color:var(--teal);vertical-align:middle;margin:0 6px 0 0;width:16px;height:16px}
+label{display:block;margin:11px 0}
+#count{font-size:13px;color:var(--teal)}
+#list{display:grid;gap:5px;align-content:start;overflow-y:auto;max-height:clamp(300px,65vh,760px);padding:2px 6px 2px 2px;scrollbar-color:#9ebfb8 transparent}
+#list button{display:block;text-align:left;width:100%;padding:8px 10px}
+#list button[aria-pressed=true]{color:var(--teal);border-color:var(--teal);background:#e9f6f2;box-shadow:0 0 0 1px var(--teal)}
+#list button b{font:650 14px ui-monospace,monospace}
+#list button span{display:block;line-height:1.4;margin:4px 0 0;font-size:13px}
+#list button small{font-size:12px}
+#list button em{font-size:11px;font-style:normal;color:var(--teal)}
+#detail>.head{margin-bottom:12px}
+#detail h2{margin-top:2px}
+.tag{display:inline-block;font-weight:600;padding:3px 8px;border-radius:5px;font-size:12px;color:#425b6b;background:#edf2f5}
+.good{color:#006655;background:#dff3eb}
+.warn{color:#884915;background:#fff0d9}
+section{border-top:1px solid #e2ece9;padding-top:13px;margin-top:13px}
+section>.help{margin-top:5px}
+figure{border-radius:8px;background:#123340;color:#daf0ee;overflow:hidden;margin-top:10px}
+svg{width:100%;display:block;max-height:330px}
+figcaption{padding:2px 14px 10px;font-size:12px;display:flex;gap:6px 16px;flex-wrap:wrap}
+figcaption b{color:#69ebce}
+figcaption strong{color:#ffc166}
+.origin{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 13px;font-size:12px;color:var(--note);margin-top:10px}
+code,pre{font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;max-width:100%}
+pre{padding:9px 11px;background:#eff5f3;border-radius:6px;color:#164740;user-select:all}
+.run{padding-top:12px}
+.run .row{margin-bottom:6px;gap:6px}
+.run span.help{margin-right:auto;font-size:12px}
+.none{background:#f3f6f5;color:var(--note);padding:11px 12px;border-radius:6px;margin-top:10px}
+footer{margin-top:14px}
+@media(max-width:900px){.layout{grid-template-columns:260px minmax(0,1fr);gap:10px}aside,#detail{padding:12px}.totals{gap:16px}.totals b{font-size:18px}}
+@media(max-width:690px){nav,main{width:94%}nav{padding:10px 0}main{padding:14px 0}.layout{grid-template-columns:minmax(0,1fr)}#list{max-height:190px;grid-template-columns:repeat(2,minmax(0,1fr))}#list button{padding:7px}#list .row{gap:3px}#list button span{font-size:12px}#list button small{display:none}.totals{width:100%;justify-content:space-between;gap:6px}.totals div{padding-left:7px;font-size:11px}.totals b{font-size:16px}.help,footer{font-size:12px}h2{font-size:17px}figcaption{font-size:11px;padding:3px 9px 9px;gap:4px 10px}.origin{display:block}.origin code{display:block;margin:3px 0 7px}.run .row{align-items:flex-start}label{font-size:13px}#detail{scroll-margin-top:10px}}
+@media(max-width:365px){aside,#detail{padding:10px}.totals b{font-size:14px}.totals div{font-size:10px}#list button em{font-size:10px}#list button b{font-size:13px}#list button{padding:6px}.head{gap:6px}h3{font-size:14px}}
+</style>
+</head>
+<body>
+<header><nav><b>P30W</b><span>离线仿真 · C0-HW0D3</span></nav></header>
+<main>
+<div class="top">
+ <div><h1>巡检任务索引</h1><p class="help">历史轨迹与本轮同光照改线试验分开记录</p></div>
+ <div class="totals"><div>历史布局<b id="all"></b></div><div>本轮改线<b id="tested"></b></div><div>三项均通过<b id="passed"></b></div></div>
+</div>
+<div class="layout">
+ <aside>
+  <div class="row"><h3>地图目录</h3><span id="count" aria-live="polite"></span></div>
+  <input type="search" id="search" aria-label="搜索编号、名称或类别" placeholder="搜索编号、名称或类别" autocomplete="off">
+  <select id="family" aria-label="类别"><option value="">全部类别</option></select>
+  <label><input type="checkbox" id="recent">仅显示本轮改线地图</label>
+  <div id="list" aria-label="地图列表"></div>
+ </aside>
+ <article id="detail" aria-live="polite"></article>
+</div>
+<footer>按地图编号去重。每张改线图沿用已有布局，空场、单穿和后向属于同图任务。历史轨迹只代表一次记录。全部结果均来自离线仿真，不能用作实机放行依据。</footer>
+</main>
+<script type="application/json" id="items">__DATA__</script>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const node=(tag,t,c)=>{const e=document.createElement(tag);if(t!=null)e.textContent=t;if(c)e.className=c;return e}
+const records=JSON.parse($('items').textContent)
+const active=records.filter(r=>r.runs.length)
+const score=r=>r.runs.filter(t=>t.qualified).length
+const covered=r=>r.runs.length===3&&score(r)===3
+const total=a=>a.length+' 图 · '+new Set(a.map(r=>r.family)).size+' 类'
+$('all').textContent=total(records)
+$('tested').textContent=total(active)
+$('passed').textContent=active.filter(covered).length+' / '+active.length+' 图'
+const compare=new Intl.Collator('zh-CN',{numeric:true}).compare
+for(const f of [...new Set(records.map(r=>r.family))].sort(compare))$('family').add(new Option(f,f))
+const sorted=records.slice().sort((a,b)=>Number(!!b.runs.length)-Number(!!a.runs.length)||compare(a.id,b.id))
+let chosen='W101',buttons=new Map()
+const reason=key=>({complete:'完成',hold_timeout:'暂停超时',action_timeout:'动作超时',drift_rotation:'转向漂移',geometry_outside_arrival:'到位复核未通过',panel_alarm:'面板告警',panel_unreadable:'面板不可判读'})[key]||key||'未记录'
+function ending(key){const r=reason(key);return r===key||!key?r:r+' · '+key}
+function svg(tag,attrs,text){
+ const shape=document.createElementNS('http://www.w3.org/2000/svg',tag)
+ for(const [k,v] of Object.entries(attrs))shape.setAttribute(k,v)
+ if(text!=null)shape.textContent=text
+ return shape
+}
+function plot(row){
+ const figure=node('figure'),canvas=svg('svg',{viewBox:'0 0 560 270',role:'img','aria-label':row.id+' 历史代表轨迹，纵轴向上'})
+ figure.append(canvas)
+ let left=Infinity,right=-Infinity,low=Infinity,high=-Infinity
+ const path=row.points.filter(p=>p.length>=2&&Number.isFinite(p[0])&&Number.isFinite(p[1]))
+ if(!path.length){
+  canvas.append(svg('text',{x:280,y:135,fill:'white','text-anchor':'middle'},'历史位置缺失'))
+  return figure
+ }
+ for(const [x,y] of path){left=Math.min(left,x);right=Math.max(right,x);low=Math.min(low,y);high=Math.max(high,y)}
+ const factor=Math.min(486/Math.max(right-left,.01),196/Math.max(high-low,.01))
+ const tx=x=>280+factor*(x-(left+right)/2),ty=y=>126-factor*(y-(low+high)/2)
+ const unit=Math.pow(10,Math.floor(Math.log10(85/factor)))
+ const step=unit*([5,2,1].find(i=>i*unit*factor<=86)||1)
+ for(let x=Math.ceil(left/step)*step;x<=right+step/2;x+=step)
+  canvas.append(svg('path',{d:'M'+tx(x)+' 15V230',stroke:'#2b4d59'}))
+ for(let y=Math.ceil(low/step)*step;y<=high+step/2;y+=step)
+  canvas.append(svg('path',{d:'M15 '+ty(y)+'H545',stroke:'#2b4d59'}))
+ canvas.append(svg('polyline',{points:path.map(([x,y])=>tx(x).toFixed(2)+','+ty(y).toFixed(2)).join(' '),fill:'none',stroke:'#69ebce','stroke-width':2.7,'stroke-linejoin':'round','stroke-linecap':'round'}))
+ const [sx,sy]=path[0],[ex,ey]=path[path.length-1]
+ canvas.append(svg('circle',{cx:tx(sx),cy:ty(sy),r:8,fill:'#133440',stroke:'#69ebce','stroke-width':2.8}),
+  svg('circle',{cx:tx(ex),cy:ty(ey),r:4.8,fill:'#ffc166',stroke:'#173845','stroke-width':1}),
+  svg('path',{d:'M20 243v5h'+(step*factor)+'v-5',fill:'none',stroke:'#ceebe7','stroke-width':2}),
+  svg('text',{x:28+step*factor,y:252,fill:'#e3f2ef','font-size':14},Number(step.toPrecision(2))+' m'),
+  svg('text',{x:537,y:252,fill:'#e3f2ef','font-size':14,'text-anchor':'end'},'x →    y ↑'))
+ const caption=node('figcaption')
+ caption.append(node('b','○ 起点'),node('strong','● 终点'),node('span','按米等比缩放 · 每图独立比例尺'))
+ figure.append(caption)
+ return figure
+}
+function pick(row,manual=false){
+ const pane=$('detail');pane.replaceChildren()
+ if(!row){pane.append(node('p','没有匹配的地图，请调整搜索条件。','none'));return}
+ const prev=buttons.get(chosen)
+ if(prev)prev.setAttribute('aria-pressed','false')
+ chosen=row.id;buttons.get(chosen).setAttribute('aria-pressed','true')
+ const heading=node('div',null,'head'),title=node('div')
+ title.append(node('small',row.family),node('h2',row.id+' · '+row.label))
+ heading.append(title,node('span',row.runs.length?'本轮 '+score(row)+' / '+row.runs.length+' 项通过':'仅历史记录','tag '+(covered(row)?'good':'')))
+ pane.append(heading)
+ const historical=node('section'),h=node('div',null,'head')
+ h.append(node('h3','历史代表轨迹'),node('small','原记录结束原因 · '+ending(row.reason)))
+ historical.append(h,node('p','以下为历史路径。本轮改线结果单列在图下。','help'),plot(row))
+ const meta=node('div',null,'origin')
+ meta.append(node('span','历史来源'),node('code',row.source||'未记录'),node('span','SHA-256'),node('code',row.sha||'未记录'))
+ historical.append(meta);pane.append(historical)
+ const group=node('section')
+ group.append(node('h3','本轮改线 · 同一光照'))
+ if(!row.runs.length){
+  group.append(node('p','无本轮改线结果。此地图只展示历史轨迹。','none'))
+ }else{
+  group.append(node('p','下列命令仅供离线仿真复跑，页面不执行。完成流程与通过筛查分别统计。','help'))
+  for(const trial of row.runs){
+   const item=node('div',null,'run'),bar=node('div',null,'row')
+   bar.append(node('b',trial.scenario),node('span','结束原因 · '+ending(trial.reason),'help'),
+    node('span',trial.qualified?'筛查通过':trial.complete?'完成未通过':'未完成','tag '+(trial.qualified?'good':'warn')))
+   item.append(bar,node('pre',trial.command))
+   group.append(item)
+  }
+ }
+ pane.append(group)
+ if(manual&&innerWidth<=690)pane.scrollIntoView({block:'start'})
+}
+function filter(){
+ const words=$('search').value.toLowerCase().trim().split(/\s+/),family=$('family').value
+ const show=sorted.filter(r=>(!family||r.family===family)&&(!$('recent').checked||r.runs.length)&&
+  words.every(w=>[r.id,r.label,r.family].join(' ').toLowerCase().includes(w)))
+ $('count').textContent=show.length+' / '+records.length
+ const fragment=document.createDocumentFragment()
+ buttons=new Map()
+ for(const row of show){
+  const b=node('button'),line=node('div',null,'row')
+  b.dataset.id=row.id;b.setAttribute('aria-pressed','false')
+  line.append(node('b',row.id),row.runs.length?node('em','改线 '+score(row)+'/'+row.runs.length):node('small','历史'))
+  b.append(line,node('span',row.label),node('small',row.family))
+  b.onclick=()=>pick(row,true)
+  buttons.set(row.id,b);fragment.append(b)
+ }
+ $('list').replaceChildren(fragment);$('list').scrollTop=0
+ pick(show.find(r=>r.id===chosen)||show[0])
+ const current=buttons.get(chosen)
+ if(current&&current.offsetTop-$('list').offsetTop>=$('list').clientHeight)$('list').scrollTop=current.offsetTop-$('list').offsetTop
+}
+$('search').oninput=filter;$('family').onchange=filter;$('recent').onchange=filter
+filter()
+</script>
+</body>
+</html>

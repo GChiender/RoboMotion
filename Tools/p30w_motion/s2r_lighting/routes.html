@@ -1,0 +1,82 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<title>P30W · 返航转弯点对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f6;color:#172b36;font:15px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1180px;margin:auto;padding:28px}header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(24px,4vw,36px);margin:4px 0;letter-spacing:-.03em}h2{font-size:18px;margin:0}p{margin:5px 0;color:#51666f}small{color:#506976}header small{letter-spacing:.13em;color:#06786f;font-weight:650}select,button{font:inherit;padding:7px 12px;border-radius:8px;background:white;color:#153542;border:1px solid #bfd0d6;cursor:pointer}
+select:focus,button:focus,input:focus{outline:3px solid #9cd9cb}nav{margin:18px 0}label{display:flex;gap:10px;align-items:center;font-size:14px}
+article,.card{background:#fff;border:1px solid #dce5e7;border-radius:14px;padding:18px;min-width:0}
+section{display:grid;grid-template-columns:1.25fr 1fr;gap:18px}.key{background:#fff;padding:6px 12px;border-radius:30px;border:1px solid #dce7ea}#chart{background:#142935;border-radius:10px;display:block;width:100%;max-height:540px;margin:14px auto}aside{display:grid;gap:14px;align-content:start;min-width:0}
+.card{border-left:4px solid var(--color)}.tag{font-size:14px;color:#455a6d;font-weight:600}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:14px 0}.stats b{display:block;font-size:clamp(18px,2vw,24px);letter-spacing:-.03em}
+#note{color:#476674;font-size:14px}#slider{width:100%;accent-color:#067968;cursor:pointer}#time{font-weight:700}#summary{font-size:16px}footer{font-size:13px;margin:16px 0;color:#415862}
+#grid{display:grid;grid-template-columns:repeat(16,1fr);gap:4px;margin:12px 0}
+#grid button{font-size:12px;padding:7px 1px;border:none;background:#dbefea;color:#0a665c}#grid button[data-ok='0']{background:#ffe8d9;color:#924009}#grid button[aria-pressed=true]{box-shadow:0 0 0 2px #163948 inset}#sites{margin-top:18px}
+@media(max-width:850px){main{padding:16px}section{grid-template-columns:1fr}#grid{grid-template-columns:repeat(8,1fr)}article,.card{padding:14px}}@media(max-width:490px){#grid{grid-template-columns:repeat(4,1fr)}main{padding:10px}.stats small{font-size:11px}header{gap:4px}#summary{font-size:14px}nav{gap:8px}label{gap:5px}button,select{padding:6px 8px}.stats b{font-size:17px}}
+</style></head><body><main>
+<header><div><small>ROBODOG　/　P30W-C0-HW0D3</small><h1>返航转弯点对照</h1></div><span class="key">离线仿真　·　同一光照</span></header>
+<p id="summary"></p>
+<nav><label>场景<select id="group"></select></label><label>地图<select id="site"></select></label><button id="focus">定位原路最靠墙采样点</button></nav>
+<section><article><div class="line"><h2>仿真末段轨迹</h2><small>俯视　·　网格 0.5 m</small></div>
+<svg id="chart" role="img" aria-label="原路线与改线的仿真轨迹和后摄位置" viewBox="0 0 410 560"></svg>
+<div class="line"><span id="time"></span><small>滑动查看同一控制时刻</small></div>
+<input id="slider" aria-label="相对转弯段开始时刻" type="range" min="0" value="0" step="1">
+<p id="note"></p></article>
+<aside><div id="before" class="card" style="--color:#ef983f"></div><div id="after" class="card" style="--color:#02877c"></div>
+<article><h2>读图方法</h2><p>两条轨迹在倒数第二段导航开始时对齐。三角指向机头，彩色圆点是后摄光心，橙色虚线和绿色实线分别是两次仿真的机身中心轨迹。原路转弯点距西墙 0.80 m，改线为 1.20 m，家点不变。</p>
+<p>距离取后摄光心到西墙的水平间距。光心为安装假设。最小距离按 20 ms 记录计算，滑块每 200 ms 显示一拍。结束后隐藏机身，避免显示虚构状态。</p></article></aside></section>
+<article id="sites"><div class="line"><h2>改线后的逐图筛查</h2><span id="count"></span></div><div id="grid"></div><small>绿色为当前场景筛查通过，橙色为待复核。点击图号可查看两次积分。通过仿真筛查不表示允许部署。</small></article>
+<footer>原机 URDF　/　MuJoCo　/　SR9　·　红标及面板为合成输入，Agent 提案由本机脚本提供。不同场景使用独立的物理积分，未接入机器狗。</footer>
+<script>
+const data=__DATA__, el=id=>document.getElementById(id),group=el('group'),site=el('site'),slider=el('slider')
+const names={complete:'完成',geometry_outside_arrival:'到点判定超限',drift_rotation:'转动漂移',action_timeout:'动作超时',hold_timeout:'等待超时'}
+const colors=['#ffb267','#58dbc6'],X=x=>36+95*x,Y=y=>280-95*(y-5.6)
+const fields=['before','after'],N=data.length
+for(const k of new Set(data.map(r=>r.before.group)))group.add(new Option(k,k))
+for(const k of new Set(data.map(r=>r.before.site)))site.add(new Option(k,k))
+el('summary').textContent='共 '+N+' 组同图对照，筛查通过 '+data.filter(d=>d.before.qualified).length+' → '+data.filter(d=>d.after.qualified).length+'。仅将返航转弯点向场内移 0.40 m。'
+let item,base=''
+function paint(){
+ const i=+slider.value;let svg=base
+ fields.forEach((k,j)=>{
+ const r=item[k],p=r.points[i],label=j?'改线':'原路'
+ const status=r.qualified?'通过筛查':(r.complete?'完成待复核':(names[r.reason]||r.reason))
+ const cell=(name,v)=>'<div><small>'+name+'</small><b>'+v+'</b></div>'
+ const head='<div class="line"><h2>'+label+'</h2><span class="tag">'+status+'</span></div>'
+ const line=p?'距西墙 '+p[4].toFixed(3)+' m　角速度指令 '+p[8].toFixed(3)+' rad/s':(r.start===null?'未到达改动路段':'该次积分已结束')
+ el(k).innerHTML=head+'<div class="stats">'+cell('最小间距 · m',r.lens===null?'—':r.lens.toFixed(3))+cell('额外停车 · 次',r.extra+r.terminal)+cell('全程 · s',(r.end_ms/1000).toFixed(1))+'</div><p>'+line+'</p><small>站点通过 '+r.panels+'/3　无效画面 '+r.unknown+' 张　额外停车后恢复 '+r.extra+' 次</small>'
+ if(!p)return
+ const c=colors[j]
+ svg+='<g transform="translate('+X(p[1])+' '+Y(p[2])+') rotate('+(-p[3]*180/Math.PI)+')"><rect x="-47.215" y="-29.26" width="94.43" height="58.52" rx="6" fill="'+c+'" fill-opacity=".13" stroke="'+c+'" stroke-width="2"/><path d="M45 0L29 8V-8Z" fill="'+c+'"/></g><circle cx="'+X(p[4])+'" cy="'+Y(p[5])+'" r="5" fill="'+c+'"/>'
+ })
+ el('chart').innerHTML=svg
+ el('time').textContent=slider.disabled?'没有末段数据':((i*200-1000)/1000).toFixed(1)+' s'
+}
+function focusOld(){
+ let q=item.before.points
+ slider.value=q.length?q.reduce((j,r,i)=>r[4]<q[j][4]?i:j,0):0;paint()
+}
+function show(){
+ const rows=data.filter(r=>r.before.group===group.value)
+ item=rows.find(r=>r.before.site===site.value)
+ const a=item.before,b=item.after
+ let n=Math.max(a.points.length,b.points.length)
+ slider.max=Math.max(0,n-1);slider.disabled=el('focus').disabled=!n
+ el('count').textContent=group.value+'　'+rows.filter(r=>r.after.qualified).length+' / '+rows.length+' 通过'
+ el('grid').replaceChildren()
+ for(const r of rows){
+  let btn=document.createElement('button')
+  btn.textContent=r.after.site;btn.dataset.ok=r.after.qualified;btn.setAttribute('aria-pressed',String(r.after.site===site.value))
+  btn.onclick=()=>{site.value=r.after.site;show()};el('grid').append(btn)
+ }
+ base='<defs><pattern id="p" width="47.5" height="47.5" x="36" y="42.5" patternUnits="userSpaceOnUse"><path d="M47.5 0H0V47.5" fill="none" stroke="#46606b"/></pattern></defs><rect x="36" y="0" width="374" height="560" fill="url(#p)"/><path d="M36 0V560" stroke="#c4d6dd" stroke-width="5"/><text x="10" y="216" fill="white" font-size="16">西<tspan x="10" dy="20">墙</tspan></text>'
+ if(n){
+  base+='<circle cx="'+X(1.8)+'" cy="280" r="9" fill="none" stroke="#fff" stroke-width="2"/><text x="'+X(2.58)+'" y="286" font-size="16" fill="white">家点</text>'
+  fields.forEach((k,j)=>base+='<polyline points="'+item[k].points.map(p=>X(p[1])+','+Y(p[2])).join(' ')+'" fill="none" stroke="'+colors[j]+'" stroke-width="3" '+(!j?'stroke-dasharray="6 4"':'')+'/>')
+ }else base+='<text x="218" y="210" text-anchor="middle" fill="white" font-size="20">两次均在改线前退出</text><text x="218" y="242" text-anchor="middle" fill="#9dbbc6" font-size="16">没有返航末段可比较</text>'
+ base+='<text x="58" y="544" font-size="17" fill="'+colors[0]+'">原路　┄┄</text><text x="184" y="544" font-size="17" fill="'+colors[1]+'">改线　━━</text>'
+ el('note').textContent=n?'从任务开始，两次的运动请求、速度指令、MIT 和机身状态前 '+(b.prefix_ms/1000).toFixed(2)+' 秒逐值一致。':'未到达改线位置，本例无法评价改线效果。'
+ focusOld()
+}
+el('focus').onclick=focusOld;slider.oninput=paint;site.onchange=group.onchange=show;show()
+</script></main></html>

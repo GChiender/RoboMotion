@@ -1,0 +1,91 @@
+<!DOCTYPE html><html lang="zh-Hans"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src data:;script-src 'unsafe-inline';style-src 'unsafe-inline'">
+<title>P30W · 两轮巡检核对</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f3;color:#162b32;font-family:system-ui,"Noto Sans CJK SC",sans-serif;font-size:14px;font-variant-numeric:tabular-nums}main{width:min(1270px,95%);margin:20px auto 54px}header,nav,.line,.keys{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{border-top:4px solid #0a655b;padding:14px 0}h1{margin:2px 0;font-size:26px;letter-spacing:.04em}small,.note{font-size:12px;color:#50636a}h2{margin:4px 0 8px;font-size:18px}h3{font-size:14px;margin:16px 0 7px}strong{color:#076757}button,select,input{font:inherit;color:inherit;max-width:100%;accent-color:#0a6959}button,select{background:white;border:1px solid #bbc9c6;padding:7px 10px;border-radius:5px;cursor:pointer}button:hover,button:focus-visible,button.active{outline:2px solid #059583;outline-offset:1px}button:disabled{opacity:.5;cursor:default}nav{padding:11px 0;border-top:1px solid #c6d0cd}.grid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(320px,1fr);gap:16px}.pane{min-width:0;background:#fff;border:1px solid #d4dcda;border-radius:9px;padding:17px}#map{display:block;width:100%;height:auto;background:#132732;border-radius:5px}.keys{font-size:12px;justify-content:flex-start;gap:22px;padding:8px 0}.keys span:before{content:"";display:inline-block;width:20px;height:4px;vertical-align:middle;margin:0 5px 3px 0;background:var(--c)}input{width:100%;margin:11px 0}#time{font-size:18px;font-weight:650}#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:10px}#cards button{text-align:left;padding:9px}#cards canvas{display:block;width:100%;margin:4px 0 6px;background:#132732}#cards small{display:block}#photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#photos button{padding:6px;text-align:center;font-size:12px}img{width:100%;height:44px;object-fit:contain;display:block;margin-bottom:6px}.warn{color:#90420c}.good{color:#006650}#jobs div{padding:8px 0;border-bottom:1px solid #e4e9e8;line-height:1.7}p{line-height:1.7;margin:9px 0}.metrics{display:flex;gap:22px;flex-wrap:wrap}.metrics b{display:block;font-size:23px}#events{display:flex;flex-wrap:wrap;gap:5px;font-size:12px}#reading{font-size:13px}.muted{color:#596d73}.sub{padding:20px 0 12px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}.pane{padding:12px}main{margin-top:10px}h1{font-size:22px}.metrics{gap:16px}nav select{width:100%}}
+</style>
+<main><header><div><small>ROBODOG　/　P30W-C0-HW0D3　/　离线仿真</small><h1>同一场地，连续两轮巡检</h1></div><div class=metrics id=totals></div></header>
+<nav><div class=line><select id=site aria-label="场地"></select><select id=arm aria-label="故障演练"></select></div><button id=jump>查看未完成的第二单</button></nav>
+<div class=grid><div class=pane><div class=line><h2 id=title></h2><small id=size></small></div><canvas id=map width=1350 height=840 aria-label="同一场地两单的行驶轨迹"></canvas>
+<div class=keys><span style="--c:#119e85">首单</span><span style="--c:#de8c1c">第二单</span><span style="--c:#8c9da8">障碍物</span>H 起点与返航点</div>
+<div class=line><span id=time></span><span id=reading></span></div>
+<input type=range min=0 step=20 id=slider aria-label="仿真毫秒">
+<div id=events></div></div>
+<div class=pane><small>当前场次 · 最终结果</small><h2 id=status></h2><div id=jobs></div>
+<h3>逐站取证</h3><div id=photos></div><p class=note>第一行是首单，第二行是回访。点选已拍照片定位到采样时刻。面板、接点和转轴证据都通过才签收。</p>
+<h3>时间与停车</h3><p id=notes></p><p class=note id=old></p></div></div>
+<div class="line sub"><h2>全部布局 · 点击切换场地</h2><span class=note>统计只含常规任务，包含四张对照图。故障演练单列在 V702。</span></div>
+<div id=cards></div>
+<p class=note>每张图重新启动一次 MuJoCo，同图两轮延用一个物理世界。脚本化混合架构和 GPTAgent 轮换，首轮设置一次横穿，回访无新增横穿。轨迹按 200 毫秒抽样并保留关键时刻，原始记录为 20 毫秒。帧龄取控制时刻观测，末端取最后有记录的一步。双摄画面由仿真生成，计时来自工作站。未连接真机或在线模型。</p>
+</main>
+<script id=payload type=application/json>%%DATA%%</script>
+<script>
+const $=x=>document.getElementById(x), data=JSON.parse($('payload').textContent), normal=data.filter(x=>x.arm==='normal')
+const title={normal:'常规巡检',contact:'接点跳闸',copy:'重复使用照片',before:'交接前超时',after:'交接后超时'}
+const reason={complete:'两单均已返航',image_deadline:'图像超期',camera_stuck:'画面重复',action_timeout:'动作超时',contact_trip:'接点跳闸',cross_mission_duplicate:'跨单重复照片',second_observation:'二次观察未通过'}
+const label=x=>x==='hybrid'?'混合架构':'GPTAgent',fmt=t=>(t/1000).toFixed(2)+' s',n=v=>Number(v).toFixed(1),num=normal.filter(x=>x.complete==='2').length
+$('totals').innerHTML='<div>场地布局<b>'+normal.length+'</b></div><div>完成两轮<b>'+num+' / '+normal.length+'</b></div><div>签收站次<b>'+normal.reduce((s,x)=>s+Number(x.stations),0)+' / '+normal.length*6+'</b></div>'
+let cur
+function plot(el,r,ms,mini=false){
+ let c=el.getContext('2d'),w=el.width,h=el.height,[X,Y]=r.layout.size,k=Math.min(w/X,h/Y),x=a=>w/2+k*(a-X/2),y=b=>h/2-k*(b-Y/2),line=(a,b,t)=>{c.strokeStyle=a;c.lineWidth=b;c.setLineDash(t);c.stroke()}
+ c.clearRect(0,0,w,h);c.save();c.lineJoin='round';c.lineCap='round'
+ if(!mini){c.beginPath();for(let j=0;j<X;j++){c.moveTo(x(j),y(0));c.lineTo(x(j),y(Y))}for(let j=0;j<Y;j++){c.moveTo(x(0),y(j));c.lineTo(x(X),y(j))}line('#203744',1,[])}
+ c.fillStyle='#647b86'
+ for(let [a,b,d,e] of r.layout.boxes)c.fillRect(x(a),y(e),k*(d-a),k*(e-b))
+ let last=r.track[0]
+ for(let round of [1,2]){
+  let first=true;c.beginPath()
+  for(let p of r.track){
+   if(p[0]>ms)break
+   if(round===2&&(!r.first_ms||p[0]<r.first_ms)||round===1&&r.first_ms&&p[0]>r.first_ms)continue
+   c[first?'moveTo':'lineTo'](x(p[1]/1000),y(p[2]/1000));last=p;first=false
+  }
+  line(round===1?'#55dfc4':'#ffc568',mini?2:round===1?8:5,round===2&&!mini?[13,9]:[])
+ }
+ c.setLineDash([])
+ for(const [i,[a,b]] of [r.layout.start,...r.points].entries()){
+  c.beginPath();c.arc(x(a),y(b),mini?3:20,0,7);c.fillStyle='#eff8fc';c.fill()
+  if(!mini){c.fillStyle='#112e40';c.textAlign='center';c.font='bold 24px system-ui';c.fillText(i||'H',x(a),y(b)+8)}
+ }
+ if(!mini){c.beginPath();c.arc(x(last[1]/1000),y(last[2]/1000),27,0,7);line('#fa806e',6,[])}
+ c.restore();return last
+}
+function seek(ms){
+ $('slider').value=ms;let row=plot($('map'),cur,ms)
+ $('time').textContent=fmt(ms)+' / '+fmt(cur.end_ms)
+ $('reading').textContent=(cur.fault_ms&&ms>=+cur.fault_ms?'停止并复核':cur.first_ms&&ms>=+cur.first_ms?(ms==+cur.end_ms&&cur.complete==='2'?'已返航':cur.move_ms&&ms>=+cur.move_ms?'回访':'返航交接'):'首单')+' · 最近采样 '+fmt(row[0])+' · 帧龄 '+row[3]+' ms'
+}
+function button(id,txt,t){if(!t&&t!==0)return;let b=document.createElement('button');b.textContent=txt;b.onclick=()=>seek(+t);$(id).append(b)}
+function openCase(site,arm='normal'){
+ const r=cur=data.find(x=>x.site===site&&x.arm===arm)
+ $('site').value=site;$('arm').replaceChildren()
+ for(let q of data.filter(x=>x.site===site))$('arm').add(new Option(title[q.arm],q.arm))
+ $('arm').value=arm;$('arm').disabled=site!=='V702'
+ $('title').textContent=r.site+'　'+r.label;$('size').textContent=r.layout.size.join(' × ')+' m · '+n(r.metres)+' m 累计'
+ $('status').className=r.complete==='2'?'good':'warn'
+ $('status').textContent=(reason[r.reason]||r.reason)+' · '+r.stations+'/6 站'
+ $('jobs').replaceChildren()
+ for(let e of r.jobs){let box=document.createElement('div');box.innerHTML='<b>'+e.job+'　'+label(e.mode)+'</b>　'+e.acks+'/'+e.steps+' 步 · '+e.stations+'/3 站<br><span class=muted>'+fmt(e.ms)+' · '+(e.complete==='1'?'返航差 '+n(e.endpoint_mm)+' mm / '+n(e.endpoint_deg)+'°':'未确认返航')+'</span>';$('jobs').append(box)}
+ $('photos').replaceChildren()
+ for(let i=0;i<6;i++){let p=r.photos[i],b=document.createElement('button');b.disabled=!p;b.textContent=(i%3+1)+' · 未拍'
+  if(p){b.className=p.accepted==='1'?'good':'warn';b.innerHTML='<img alt="模拟面板" src="'+p.url+'">'+(i%3+1)+' · '+(p.accepted==='1'?'通过':p.duplicate==='1'?'重复':'未签');b.onclick=()=>seek(+p.capture)}
+  $('photos').append(b)
+ }
+ $('notes').textContent=(r.first_ms?'首单 '+fmt(r.first_ms)+' 返航。':'首单未返航。')+(r.move_ms?'再观察 '+fmt(r.move_ms-r.first_ms)+' 开始回访。':'没有再次移动。')+(r.fault_ms?'在 '+fmt(r.fault_ms)+' 触发保护，速度指令归零用时 '+r.zero_ms+' ms，停稳用时 '+r.quiet_ms+' ms，最大位移 '+n(r.travel_mm)+' mm。':'两单交接时，物理状态、相机和时间轴持续记录。')
+ $('old').textContent='旧版同图结果为'+(reason[r.old_reason]||r.old_reason)+'。'+(r.control==='1'?'本图仅作对照，不参与自动候选。':'')
+ $('events').replaceChildren();$('slider').max=r.end_ms
+ for(let [txt,t] of [['出发',0],['横穿',r.stops[0]?.[0]],['返航',r.first_ms],['回访',r.move_ms],['触发保护',r.fault_ms],['结束',r.end_ms]])button('events',txt,t)
+ document.querySelectorAll('#cards button').forEach(b=>b.classList.toggle('active',b.dataset.site===site));seek(+r.end_ms)
+}
+for(let r of normal){
+ $('site').add(new Option(r.site+' · '+r.label,r.site))
+ let b=document.createElement('button');b.dataset.site=r.site;b.innerHTML='<b>'+r.site+'</b>　'+r.complete+'/2 单<canvas width=240 height=150></canvas><small>'+r.family+' · '+(r.control==='1'?'对照':r.stations+' 站')+'</small>'
+ b.onclick=()=>{openCase(r.site);window.scrollTo(0,0)};$('cards').append(b);plot(b.querySelector('canvas'),r,+r.end_ms,true)
+}
+$('site').onchange=()=>openCase($('site').value);$('arm').onchange=()=>openCase(cur.site,$('arm').value)
+$('slider').oninput=e=>seek(+e.target.value)
+$('jump').onclick=()=>openCase((normal.find(e=>e.complete!=='2')||normal[0]).site)
+openCase('V702')
+</script></html>

@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'">
+<title>P30W · 双摄巡检复核</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#142f42;--muted:#597083;--border:#d7e2ea;--cyan:#007b74;--rust:#b54427;--blue:#4956be}
+body{margin:0;background:#eef3f5;color:var(--ink);font:14px/1.55 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1370px;margin:auto;padding:24px 28px 42px}
+header,.row,.title,.edge,.key,.brand{display:flex;align-items:center;gap:10px}
+header,.title,.edge{justify-content:space-between;flex-wrap:wrap}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(23px,2.4vw,31px);letter-spacing:-.5px;line-height:1.3}
+h2{font-size:20px;line-height:1.35}h3{font-size:16px}small,.muted,footer{font-size:13px;color:var(--muted)}
+.logo{width:43px;height:43px;display:grid;place-items:center;background:#153b51;color:white;border-radius:11px}
+.cap{font-size:11px;font-weight:700;letter-spacing:1px;color:var(--cyan)}
+.count{text-align:right}.count strong{font-size:17px}
+#context{background:#153b51;color:#f7fbff;margin:17px 0 13px;padding:11px 15px;border-radius:9px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+#context b{color:#84e0d5;letter-spacing:.5px}#context.actual b{color:#ffce93}
+.grid{display:grid;grid-template-columns:220px minmax(0,1fr);gap:14px;align-items:start}
+aside,section{background:#fff;border:1px solid var(--border);border-radius:12px;padding:16px;min-width:0}
+article{min-width:0;display:grid;gap:12px}
+select,button{font:inherit;cursor:pointer;color:inherit;background:white;border:1px solid #cbd9e0;border-radius:7px;padding:6px 8px;min-width:0}
+select{width:100%;display:block;margin:5px 0 12px;font-size:14px;font-weight:650;min-height:39px}
+button:disabled{cursor:default;color:#6d7e8b;background:#f2f5f7}
+button:not(:disabled):hover{border-color:#44928c;background:#f4fbfa}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #cc731e;outline-offset:3px}
+.mobile{display:none}
+aside{padding:13px}aside label{font-weight:700}
+#tabs{display:grid;gap:2px}#tabs button{display:flex;align-items:center;justify-content:space-between;text-align:left;border:1px solid transparent;min-height:34px}
+#tabs .group{margin:7px 0 3px;color:var(--muted);font-size:12px;border-top:1px solid #e2e9ec;padding:8px 5px 0}
+#tabs button[aria-pressed=true],.pair[aria-pressed=true]{background:#e5f5f1;color:#025c59;border-color:#80c6b9;font-weight:700}
+.badge{display:inline-block;font-weight:700;font-size:12px;padding:2px 6px;border-radius:5px;white-space:nowrap}
+.done,.caught{color:#06645a;background:#def4ee}.held,.review{color:#755212;background:#fff0cf}
+.miss,.unexpected{color:#a03b21;background:#ffe8de}.absent{color:#657686;background:#f0f4f6}
+#verdict{padding:5px 10px;font-size:14px}
+#detail{margin-top:5px}.summary{padding:14px 17px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);margin-top:12px;padding-top:12px;border-top:1px solid #dfe9ed;gap:10px}
+.stats b{font-size:21px;display:block}.stats small{display:block}
+.dual{display:grid;grid-template-columns:1fr 1.12fr;gap:12px}
+svg.chart{display:block;width:100%;height:auto}.fig{display:flex;flex-direction:column}
+.fig .key{flex-wrap:wrap;font-size:12px;color:#44637a;margin:6px 0}.key span{display:flex;align-items:center;gap:5px}
+.tile{display:inline-block;width:14px;border-top:3px solid var(--cyan)}.dash{border-top:2px dashed #8196a2}.dot{border:0;border-radius:100%;width:8px;height:8px;background:#de602c}
+#room{margin:auto}#wave{margin:2px 0 3px;cursor:crosshair}
+.reading{background:#f2f6f8;border-radius:7px;padding:9px 11px;color:#355369;line-height:1.65;font-size:13px;margin-top:7px}
+#seek{width:100%;margin:0;height:21px;accent-color:#057e77}
+#stamp{font-size:17px}
+#goto{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+#goto button{font-size:12px;padding:4px 7px}
+#comparison{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 8px}
+.pair{text-align:left;line-height:1.7;padding:8px 10px}
+.pair .edge{gap:4px}.pair small{font-size:12px}
+#evidence{margin-top:10px;display:grid;grid-template-columns:100px 1fr;gap:12px;align-items:center}
+#evidence[hidden]{display:none}#rear{width:100%;border-radius:5px;border:1px solid var(--border)}
+#quality{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+#quality button{font:600 12px/1.2 system-ui;padding:7px 0;border:1px solid transparent;border-bottom:3px solid #97c9c5;background:#edf6f6}
+#quality button[data-match="true"]{border-bottom-color:var(--blue);background:#edeefe}
+#quality button[aria-pressed=true]{border-color:#097b73;background:#0c726c;color:white}
+#quality-label{margin-top:5px;display:block}
+footer{margin:14px 2px 0;line-height:1.75}
+@media(max-width:1100px){main{padding:16px}.grid{grid-template-columns:192px minmax(0,1fr);gap:10px}section{padding:12px}.dual{grid-template-columns:1fr 1.04fr;gap:9px}.stats small{font-size:12px}.stats b{font-size:18px}.pair{font-size:13px}.key{gap:6px}}
+@media(max-width:950px){.grid{grid-template-columns:1fr}#tabs{display:none}.mobile{display:block}aside{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:11px 14px}aside>div{min-width:0}select{margin-bottom:0}.count{text-align:left}#context{gap:4px 10px}}
+@media(max-width:710px){main{padding:13px 9px 28px}.dual{grid-template-columns:1fr}.stats,#comparison{grid-template-columns:1fr 1fr;gap:8px 10px}#evidence{grid-template-columns:1fr;gap:8px}#rear{width:96px}#quality{grid-template-columns:repeat(5,1fr);gap:4px}#quality button{font-size:12px}#context{font-size:13px;margin:10px 0}.summary{padding:12px}h2{font-size:18px}.count strong{font-size:14px}#quality-label{font-size:12px}.title,.edge{gap:5px}.logo{width:36px;height:36px}.dual .fig:nth-child(2){grid-row:1}}
+@media(max-width:490px){aside{grid-template-columns:minmax(0,1fr);gap:7px}aside label{font-size:12px}select{margin-top:2px}.cap{letter-spacing:.5px}.pair{padding:7px}.badge{font-size:11px}#verdict{font-size:13px}.stats b{font-size:17px}}
+</style>
+<main>
+<header><div class="brand"><div class="logo"><svg width="29" height="29" viewBox="0 0 30 30" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4v7M19 4h7v7M4 19v7h7m15-7v7h-7"/><circle cx="15" cy="15" r="6" stroke="#82e4ce"/><path d="M15 15l6-7"/></g></svg></div>
+<div><div class="cap">P30W-C0-HW0D3　/　MUJOCO</div><h1>巡检双摄复核</h1></div></div>
+<div class="count"><strong id="total"></strong><div class="muted" id="totals"></div></div></header>
+<div id="context"><b id="clock"></b><span id="assumption"></span></div>
+<div class="grid">
+<aside><div><label for="site">环境</label><select id="site"></select></div><div class="mobile"><label for="scene">测试条件</label><select id="scene"></select></div><nav id="tabs" aria-label="测试条件"></nav></aside>
+<article>
+<section class="summary"><div class="title"><h2 id="name"></h2><b id="verdict" class="badge" aria-live="polite"></b></div>
+<p id="detail" class="muted"></p>
+<div class="stats"><div><small>首对异常送达至检出</small><b id="lag"></b></div><div><small>锁止至指令归零</small><b id="zero"></b></div><div><small>锁止至活动结束</small><b id="quiet"></b></div><div><small>已核对画面对</small><b id="checked"></b></div></div></section>
+<div class="dual">
+<section class="fig"><div class="title"><h3>巡检路线</h3><small id="provider"></small></div>
+<div class="key"><span><i class="tile"></i>本次全程</span><span><i class="tile dash"></i>正常对照</span><span><i class="dot"></i>当前时刻</span></div>
+<svg id="room" class="chart" viewBox="0 0 520 340" role="img" aria-label="模拟巡检轨迹、当前机身位置和三处巡检点"></svg>
+<div class="reading" id="log"></div></section>
+<section class="fig"><div class="title"><h3>关键时段</h3><small>间隔 20 ms</small></div>
+<div class="key"><span><i class="tile"></i>转速指令</span><span><i class="tile" style="border-color:#4956be"></i>陀螺 Z 轴</span><span>rad/s</span></div>
+<svg id="wave" class="chart" viewBox="0 0 560 225" role="img" aria-label="指令与角速度，前后摄重复和锁止时段"></svg>
+<input id="seek" type="range" aria-label="模拟时刻" min="0" step="1">
+<div class="edge"><strong id="stamp"></strong><small id="signal"></small></div>
+<div class="reading" id="event"></div><div id="goto"></div></section>
+</div>
+<section>
+<div class="title"><h3>后摄重编码对照</h3><small>同一布局 · 7.9 至 9.9 秒冻结</small></div>
+<div id="comparison"></div>
+<div id="note" class="muted"></div>
+<div id="evidence" hidden><img id="rear" alt="冻结后的首张后摄模拟图像"><div><div id="quality"></div><small id="quality-label">首张后摄及连续十次 JPEG 质量值。点击数字跳至图像送达时刻，紫色底线表示进入下一轮。</small></div></div>
+</section>
+</article></div>
+<footer>时间轴按仿真起点计时，地图橙点是周期初位置。前后摄色带中，灰色表示待送达，青色标出连续三张相同，紫色表示命中周期重复。红色标出锁止。活动结束按平移 0.01 m/s、转动 0.05 rad/s 两项阈值复核。破折号表示缺少记录或该项不适用。每个布局独立初始化，双摄均为模拟画面。重编码和新增检查的计算耗时未计入，结果仅限离线开发复验。</footer>
+</main>
+<script type="application/json" id="archive">__DATA__</script>
+<script>
+const $=id=>document.getElementById(id),archive=JSON.parse($('archive').textContent)
+const {items,order}=archive,sites=Object.keys(items),ids=Array.from(new Set(order.map(q=>q[1])))
+const labels={native:'历史时延',startF:'开场前摄',startR:'开场后摄',releaseR:'恢复前 · 后摄',front:'途中前摄',rear:'途中后摄',both:'途中双摄',cycle:'三档重编码',missing:'里程缺样',odd:'七档重编码',clear:'起步前已恢复',clean:'正常对照',four:'四档复测',seven:'七档复测'}
+const outcomes={done:'通过',review:'锁止',held:'待复核',miss:'漏检',caught:'检出',unexpected:'异常',absent:'未测'}
+const reasons={image_deadline:'图像超时，未起步',bay_observation:'首次放行时拒绝起步',camera_restart:'横穿等待结束，拒绝恢复',camera_stuck:'画面重复，进入复核',missing_sample:'里程样本缺失，进入复核',complete:'完成三站并返航'}
+const sec=v=>v===''?'—':(+v/1000).toFixed(3)+' s',ms=v=>v===''?'—':v+' ms'
+const verdict=r=>r?r.status:'absent'
+const badge=r=>'<span class="badge '+verdict(r)+'">'+outcomes[verdict(r)]+'</span>'
+const missed=order.filter(([id,k])=>items[id].runs[k].status==='miss').length
+const caught=order.filter(([id,k])=>items[id].runs[k].status==='caught').length
+$('total').textContent=sites.length+' 个环境　/　'+order.length+' 回合'+(order.length===448?'':' · 部分数据')
+$('totals').textContent='持续冻结检出 '+caught+' / '+(caught+missed)+'　漏检 '+missed+' 次'
+for(const s of sites)$('site').add(new Option(s+' · '+items[s].room.label.split(' · ')[0],s))
+$('site').value=items.V702?'V702':sites[0]
+let arm='odd',runs,item,trial,fields,samples,move
+function pick(k){arm=k;show()}
+function controls(){
+ const site=$('site').value
+ item=items[site];runs=item.runs
+ if(!runs[arm])arm=Object.keys(runs)[0]
+ $('tabs').replaceChildren();$('scene').replaceChildren()
+ for(const k of ids){
+  if(k==='four'||k==='native'){
+   const label=document.createElement('div');label.className='group';label.textContent=k==='native'?'原判据':'延长观察窗口';$('tabs').append(label)
+  }
+  const r=runs[k],b=document.createElement('button')
+  b.dataset.id=k;b.disabled=!r;b.onclick=()=>pick(k)
+  b.innerHTML=labels[k]+badge(r);$('tabs').append(b)
+  const op=new Option(labels[k]+' · '+outcomes[verdict(r)],k);op.disabled=!r;$('scene').add(op)
+ }
+ show()
+}
+function plan(){
+ const room=item.room,W=room.size[0],H=room.size[1],scale=Math.min(490/W,310/H)
+ const x=v=>260+(v-W/2)*scale,y=v=>170-(v-H/2)*scale
+ const poly=(a,style)=>'<polyline fill="none" stroke-linejoin="round" stroke-linecap="round" '+style+' points="'+a.map(p=>x(p[0]/1000).toFixed(2)+','+y(p[1]/1000).toFixed(2)).join(' ')+'"/>'
+ let bg='<defs><pattern id="mesh" patternUnits="userSpaceOnUse" x="'+x(0)+'" y="'+y(H)+'" width="'+scale+'" height="'+scale+'"><path d="M '+scale+' 0 H0 V'+scale+'" stroke="#d9e5ea" fill="none"/></pattern></defs>'
+ for(const fill of ['#f3f7f8','url(#mesh)'])bg+='<rect x="'+x(0)+'" y="'+y(H)+'" width="'+scale*W+'" height="'+scale*H+'" fill="'+fill+'" stroke="#93aeba"/>'
+ bg+=room.boxes.map(([a,b,c,d])=>'<rect x="'+x(a)+'" y="'+y(d)+'" width="'+(c-a)*scale+'" height="'+(d-b)*scale+'" rx="2" fill="#a7bac4" stroke="#809aa7"/>').join('')
+ if(runs.clean)bg+=poly(runs.clean.path,'stroke="#728da4" stroke-width="2.4" stroke-dasharray="5 4"')
+ bg+=poly(trial.path,'stroke="#007b74" stroke-width="3.5"')
+ for(const [i,[a,b]] of room.points.entries()){
+   bg+='<circle cx="'+x(a)+'" cy="'+y(b)+'" r="12" fill="#153b51"/><text x="'+x(a)+'" y="'+(y(b)+5)+'" fill="white" font-size="15" text-anchor="middle">'+(i+1)+'</text>'
+ }
+ const [a,b]=room.start
+ $('room').innerHTML=bg+'<text x="'+x(a)+'" y="'+(y(b)+28)+'" font-size="15" text-anchor="middle" fill="#264659">起点</text><circle id="location" r="8" fill="#de602c" stroke="#fff" stroke-width="2.5"/>'
+ move=r=>{$('location').setAttribute('cx',x(r[0]/1000));$('location').setAttribute('cy',y(r[1]/1000))}
+ $('log').textContent=W+' × '+H+' m　·　到站 '+fields.visits+'/3　·　全程 '+sec(fields.end_ms)+'。'+
+  (fields.fault_ms?'锁止后最大偏移 '+(+fields.travel_mm).toFixed(2)+' mm，最大偏角 '+(+fields.yaw_deg).toFixed(2)+'°。':
+  (+fields.qualified?'路线通过原有横穿与到站检查。':'已返航，路线仍待复核。'))
+}
+function chart(){
+ const last=samples.length-1,x=i=>62+i*486/last
+ const bound=Math.max(100,...samples.flatMap(r=>[Math.abs(r[2]),Math.abs(r[3])]))
+ const txt=(x,y,value,anchor='start')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" fill="#476075" font-size="17">'+value+'</text>'
+ let svg=[15,65,115].map((y,j)=>txt(54,y+5,((1-j)*bound/1000).toFixed(2),'end')+'<path d="M62 '+y+'H548" stroke="#d5e3e7"/>').join('')
+ for(const k of [2,3])svg+='<polyline fill="none" stroke="'+(k===2?'#007b74':'#4956be')+'" stroke-width="2.4" points="'+samples.map((r,i)=>x(i).toFixed(2)+','+(65-50*r[k]/bound).toFixed(2)).join(' ')+'"/>'
+ for(const [j,label] of ['前摄','后摄','锁止'].entries()){
+  const y=132+j*23
+  svg+=txt(8,y+12,label)+'<rect x="62" y="'+y+'" width="486" height="14" fill="#e7eff1"/>'
+  let from=0
+  function color(r){return j===2?(r[8]?'#b54427':''):(r[5]<0?'#b9c2cc':r[6+j]>0?'#565ec0':r[5]&(1<<j)?'#137c7a':'')}
+  for(let i=1;i<=last+1;i++){
+    const c=color(samples[from])
+    if(i<=last&&color(samples[i])===c)continue
+    if(c)svg+='<rect x="'+x(from)+'" y="'+y+'" width="'+(x(i)-x(from))+'" height="14" fill="'+c+'"/>'
+    from=i
+  }
+ }
+ $('wave').innerHTML=svg+txt(62,217,sec(trial.begin))+txt(548,217,sec(trial.begin+last*20),'end')+
+   '<line id="cursor" y1="5" y2="195" stroke="#d95422" stroke-width="2"/>'
+ const seek=$('seek');seek.max=last
+ function draw(){
+  const i=+seek.value,r=samples[i],t=trial.begin+i*20
+  move(r);$('stamp').textContent=sec(t);seek.setAttribute('aria-valuetext',sec(t))
+  for(const a of ['x1','x2'])$('cursor').setAttribute(a,x(i))
+  $('signal').textContent='指令 '+(r[2]/1000).toFixed(3)+'　陀螺 '+(r[3]/1000).toFixed(3)
+  const eyes=j=>r[5]<0?'待送达':r[6+j]?'周期 '+r[6+j]:r[5]&(1<<j)?'三张相同':'无重复提示'
+  $('event').textContent=(r[8]?'已锁止':r[9]?'已许可':'无许可')+'　·　前摄'+eyes(0)+'，后摄'+eyes(1)+'。周期末速度 '+r[4]+' mm/s。'
+  for(const b of $('quality').children)b.setAttribute('aria-pressed',+b.dataset.t===t)
+ }
+ const jump=t=>{seek.value=(t-trial.begin)/20;draw()}
+ seek.oninput=draw
+ $('wave').onclick=e=>{const rect=e.currentTarget.getBoundingClientRect();seek.value=Math.round(((e.clientX-rect.left)*560/rect.width-62)/486*last);draw()}
+ $('goto').replaceChildren()
+ const points=new Map()
+ for(const [name,t] of trial.events)points.set(t,[...(points.get(t)||[]),name])
+ for(const [t,labels] of points){
+  const b=document.createElement('button');b.onclick=()=>jump(t);b.textContent=(labels.length>2?labels.slice(0,-2).join(' / ')+' · 无后续活动':labels.join(' / '))+' '+sec(t);$('goto').append(b)
+ }
+ for(const b of $('quality').children)b.onclick=()=>jump(+b.dataset.t)
+ jump(+(fields.fault_ms||fields.first_rx||fields.resume_ms||trial.begin))
+}
+function compare(){
+ $('comparison').replaceChildren()
+ for(const [k,title] of [['cycle','三档 · 原'],['four','四档 · 扩展'],['odd','七档 · 原'],['seven','七档 · 扩展']]){
+  const r=runs[k],b=document.createElement('button')
+  b.className='pair';b.disabled=!r;b.dataset.pair=k;b.onclick=()=>pick(k);b.setAttribute('aria-pressed',k===arm)
+  b.innerHTML='<div class="edge">'+title+badge(r)+'</div><small>'+(!r?'无对应记录':r.status==='miss'?'未检出 · '+r.fields.visits+' 站':'送达后 '+ms(r.fields.from_rx_ms))+'</small>'
+  $('comparison').append(b)
+ }
+ $('note').textContent=runs.odd&&runs.seven?'同图七档两回合的前十张异常后摄像素和送达时刻一致。原判据检查 1 至 3 帧周期，扩展后额外核对滞后 4 至 8 帧的连续三张。':'尚无完整的同图七档复测配对。原判据检查 1 至 3 帧周期。'
+ $('evidence').hidden=!trial.jpeg;$('quality').replaceChildren()
+ if(trial.jpeg){
+  $('rear').src='data:image/png;base64,'+trial.jpeg.png
+  for(const [i,q] of trial.jpeg.quality.entries()){
+    const b=document.createElement('button');b.dataset.t=trial.jpeg.times[i];b.textContent='Q'+q
+    b.title='后摄第 '+(i+1)+' 张 · '+sec(b.dataset.t);b.setAttribute('aria-label',b.title+' · JPEG '+q)
+    b.dataset.match=i>=trial.jpeg.quality.indexOf(70,1);$('quality').append(b)
+  }
+ }
+}
+function show(){
+ trial=runs[arm];fields=trial.fields;samples=trial.timeline
+ $('scene').value=arm
+ for(const b of $('tabs').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.id===arm)
+ $('context').className=arm==='native'?'actual':''
+ $('clock').textContent=arm==='native'?'实录时延 · 离线回放':'假设 20 ms 收齐 · 离线仿真'
+ $('assumption').textContent=arm==='native'?'采用 D 场历史双路时延，未连接机器狗。':'保留 D 场节奏和主机处理时间，假定从前摄驱动标时到主机收齐两路为 20 ms。'
+ $('provider').textContent=(fields.mode==='gpt'?'GPTAgent':'混合架构')+' · 本地脚本'
+ $('name').textContent=$('site').value+'  /  '+labels[arm]+'　'+item.room.label
+ $('verdict').textContent=outcomes[trial.status]+' · '+(fields.fault_ms?'转入复核':'已返航')
+ $('verdict').className='badge '+trial.status
+ $('detail').textContent=(trial.status==='miss'?'注入的画面故障未检出。':'')+(reasons[fields.reason]||fields.reason)+'。'+
+ (fields.fault_ms?'锁止时刻 '+sec(fields.fault_ms)+'。':'')+'全程最大图龄 '+(+fields.max_age_ms).toFixed(1)+' ms。'
+ $('lag').textContent=ms(fields.from_rx_ms);$('zero').textContent=ms(fields.zero_ms);$('quiet').textContent=ms(fields.quiet_ms)
+ $('checked').textContent=(+fields.checked).toLocaleString('zh-CN')
+ plan();compare();chart()
+}
+$('site').onchange=controls;$('scene').onchange=()=>pick($('scene').value);controls()
+</script></html>

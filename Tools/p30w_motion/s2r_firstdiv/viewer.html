@@ -1,0 +1,81 @@
+<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>P30W · 从切档到第二拍</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1210px;padding:28px 3%;background:#f3f5f7;color:#142c43;font:15px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+h1{font-size:clamp(24px,3vw,36px);margin:6px 0 8px;letter-spacing:-.04em}h2{margin:0 0 9px;font-size:19px}
+p{color:#435c70;margin:8px 0}small,.tag{font-size:13px;letter-spacing:.035em;color:#006c61;font-weight:700}
+main{display:grid;grid-template-columns:1fr 1fr;gap:16px}section{min-width:0;border:1px solid #d9e1e7;padding:19px;background:white;border-radius:14px}
+header{margin-bottom:20px}select{background:white;border:1px solid #b6c5d1;color:inherit;padding:7px 8px;border-radius:7px;font:inherit;max-width:100%}
+input{width:100%;accent-color:#116d69}label{display:inline-block;margin:4px 6px 6px 0}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:right;border-bottom:1px solid #e0e8ed;padding:7px 4px}td:first-child,th:first-child{text-align:left}th{font-weight:600;color:#465f75}b{color:#006c61}.warn{color:#a53b16}.pill{display:block;background:#eff7f5;padding:12px;border-radius:9px;margin:10px 0}
+svg{width:100%;display:block}svg text{font-size:13px;fill:#486578}tr.active{background:#f9efdc}footer{font-size:13px;color:#485d6b;padding:15px 0}
+@media(max-width:850px){main{grid-template-columns:1fr}section{padding:14px}body{font-size:14px;padding-top:16px}td,th{padding:7px 2px;font-size:12px}}
+</style>
+<header><div class=tag>P30W-C0-HW0D3　 /　 离线实验 74</div>
+<h1>切档后，仿真从第二拍开始偏离</h1>
+<p>四段横移的首拍共用切入前实测缓存。20 ms 后改用仿真反馈，四段指令都出现误差。</p></header>
+<main>
+<section><h2>01　实测历史能解释多少指令</h2>
+<p>用同一策略和上一拍实测指令，改变 IMU 与关节取样时刻。九段行走档共 1,125 次更新。</p>
+<table><thead><tr><th>横移片段</th><th>总拍数</th><th>提前 1.45 ms</th><th>提前 2 ms</th></tr></thead><tbody id=coverage></tbody></table>
+<label>看逐拍结果 <select id=clip></select></label>
+<div id=strip></div>
+<small>绿色为命中，橙色为超差。每条由左至右是一个片段。</small>
+<p>命中要求同时满足 12 个腿位置目标和 4 个轮速度目标的数值容差。2 ms 为历史数据选出的候选取样余量，不能作为电机执行时延。</p></section>
+<section><h2>02　停止输入实测反馈后</h2>
+<label>切档 <select id=pulse></select></label>
+<label>目标 <select id=axis><option value=hip>髋位置</option><option value=leg8>大腿与小腿位置</option><option value=wheel>轮速</option></select></label>
+<div id=curve></div><input id=step type=range min=0 max=23 value=1 aria-label="查看切档后每一拍">
+<div class=pill id=cursor></div>
+<h2>只替换第二拍的输入</h2>
+<div id=swap></div>
+<p>表中为电机目标与实录之差。每次只替换标注的观测，保持第一拍相同。全部替换只说明原厂网络能复算该拍。</p>
+</section>
+<section><h2>03　同一初态下的反馈误差</h2>
+<label>片段 <select id=which></select></label>
+<label>时窗 <select id=horizon><option>40</option><option>120</option><option>240</option><option selected>480</option></select> ms</label>
+<div id=body></div>
+<p>均方根误差逐项计算。实录指令列把真实 MIT 输入仿真，局部闭环只在切档前初始化，连续策略列则重放从更早时刻自由运行生成的指令。</p>
+<small>短窗通过不能外推整段。四次局部闭环在 480 ms 均未同时通过逐轴初筛。</small></section>
+<section><h2>04　双路测距与巡检撤单</h2>
+<label>场地 <select id=site></select></label>
+<label>工况 <select id=kind></select></label>
+<div id=job></div>
+<p>两路共用光路，仅模拟独立读取。单路缺测仍能完成全部 34 次净空巡检。低障时相同缺测仍触发 34 次占用停车。</p>
+<p class=warn>两路同时给出错误的有效净空时，另做的 34 次首帧回放均漏检。没有继续推演漏检后果。</p></section>
+</main>
+<footer>历史记录 B、C 均属开发数据。三站巡检为离线仿真。未接入设备、外部模型服务或真实测距。</footer>
+<script>
+const D=__VALUES__, E=id=>document.getElementById(id)
+function choices(id,a){for(const item of a){const [v,s]=Array.isArray(item)?item:[item,item];E(id).add(new Option(s,v))}}
+const V=id=>E(id).value,N=(x,n=4)=>(+x).toFixed(n)
+function table(columns,rows){return '<table><thead><tr>'+columns.map(a=>'<th>'+a+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+const cases={clear:'正常巡检',low:'低障',single_clear:'净空 · 单路丢束',single_low:'低障 · 单路丢束',common_clear:'净空 · 两路丢束',common_low:'低障 · 两路丢束',stale:'低障 · 旧帧',split_low:'低障 · 交错丢束'}
+const reasons={clear:'取证并返航',occupied:'占用停车',uncertain:'观测不足停车',stale:'旧帧停车'}
+choices('site',[...new Set(D.jobs.map(a=>a.site))].sort((a,b)=>a.slice(1)-b.slice(1)))
+choices('kind',Object.entries(cases));E('kind').value='single_clear';E('site').value='P74'
+choices('clip',D.span.map(x=>x.clip));E('clip').value='左横移_005'
+for(const id of ['pulse','which'])choices(id,[['B02','B02 左移'],['B03','B03 右移'],['B04','B04 左移'],['B05','B05 右移']])
+function topPanel(){
+ E('coverage').innerHTML=D.span.map(x=>'<tr class="'+(x.clip===V('clip')?'active':'')+'"><td>'+x.clip+'</td><td>'+x.n+'</td><td>'+x.prior+'</td><td>'+x.period+'</td></tr>').join('')+'<tr><td>合计</td><td>1125</td><td>860</td><td><b>1115</b></td></tr>'
+ E('strip').innerHTML=[1450,2000].map((g,i)=>{const a=D.ticks.filter(d=>d.clip===V('clip')&&d.guard==g);return '<svg viewBox="0 0 450 28"><text x="0" y="18">'+(i?'2 ms':'1.45 ms')+'</text>'+a.map((r,j)=>'<rect x="'+(70+j*380/a.length)+'" width="'+(380/a.length+.1)+'" y="5" height="17" fill="'+(+r.hit?'#19776b':'#ce5423')+'"/>').join('')+'</svg>'}).join('')
+}
+function curve(){
+ const key=V('axis'),unit=key==='wheel'?'rad/s':'rad',rows=D.targets.filter(r=>r.clip===V('pulse')&&r.arm==='sampled'),k=+V('step'),mx=Math.max(...rows.map(e=>+e[key])),x=i=>49+390*i/23,y=v=>161-137*v/mx
+ E('curve').innerHTML='<svg viewBox="0 0 470 194" role="img" aria-label="指令目标误差随切档时间变化">'+[0,.5,1].map(t=>'<text x="41" y="'+(y(mx*t)+4)+'" text-anchor="end">'+N(mx*t,2)+'</text><path stroke="#dbe4e6" d="M48 '+y(mx*t)+'H440"/>').join('')+'<polyline fill="none" stroke="#057067" stroke-width="3" points="'+rows.map((r,i)=>x(i)+','+y(+r[key])).join(' ')+'"/><line x1="'+x(k)+'" x2="'+x(k)+'" y1="17" y2="161" stroke="#bf521c"/><circle cx="'+x(k)+'" cy="'+y(+rows[k][key])+'" r="5" fill="#bf521c"/><text x="48" y="182">0 ms</text><text x="397" y="182">460 ms</text><text x="53" y="15">'+unit+'</text></svg>'
+ E('cursor').innerHTML='<b>'+rows[k].ms+' ms</b>　目标误差 '+N(rows[k][key],6)+' '+unit
+ const m=D.factors.filter(a=>a.clip===V('pulse'))
+ E('swap').innerHTML=table(['替换输入','髋角 rad','轮速 rad/s'],[[0,'无'],[1,'陀螺'],[2,'重力方向'],[4,'腿位置'],[8,'腿速度'],[16,'轮速'],[31,'全部']].map(([n,s])=>[s,N(m[n].hip),N(m[n].wheel)]))
+}
+function bodyPanel(){
+ const t=D.comp.filter(r=>r.clip===V('which')&&r.ms===V('horizon'))
+ E('body').innerHTML=table(['实测对照','实录指令','局部闭环','连续策略'],Object.entries({hip:'髋 rad',leg8:'其余腿 rad',wheel:'轮 rad/s',gyro:'陀螺 rad/s',tilt:'倾角 °'}).map(([k,s])=>{let r=t.find(z=>z.field===k);return [s,N(r.raw),N(r.sampled),N(r.continuous)]}))
+}
+function jobs(){
+ const pred=r=>r.site===V('site')&&r.case===V('kind'),r=D.jobs.find(pred),q=D.stop.find(pred)
+ E('job').innerHTML='<div class=pill>上一轮　'+reasons[r.legacy_reason]+'<br><b>本轮　　'+reasons[r.reason]+'</b></div>'+table(['前方缺测束数','A 路','B 路','共同缺测'],[['测距',r.a_missing,r.b_missing,r.joint_missing]])+(q?table(['撤销工单','仿真测量'],[['触发至请求',q.world_ms+' ms'],['请求后最大位移',N(q.peak_mm,2)+' mm'],['确认停稳',q.confirm_ms+' ms']]):'<p>共 '+r.frames+' 次扫描，完成三个站点并返航。</p>')
+}
+for(const id of ['pulse','which'])E(id).onchange=()=>{E('pulse').value=E('which').value=V(id);curve();bodyPanel()}
+E('step').oninput=E('axis').onchange=curve;E('clip').onchange=topPanel;E('horizon').onchange=bodyPanel;E('site').onchange=E('kind').onchange=jobs
+topPanel();curve();bodyPanel();jobs()
+</script></html>

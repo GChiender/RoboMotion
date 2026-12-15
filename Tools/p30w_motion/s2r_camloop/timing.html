@@ -1,0 +1,68 @@
+<!doctype html><html lang="zh-Hans"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>巡检时序对照 · P30W</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.6 system-ui,sans-serif;color:#15333e;background:#f5f5ef;margin:auto;max-width:1200px;padding:24px;font-variant-numeric:tabular-nums}
+h1,h2,p,figure{margin:0}h1{font-size:clamp(22px,4vw,34px);letter-spacing:-.03em}h2{font-size:18px}small,label,.hint{color:#4b6266;font-size:13px}.brand,header,.bar,.legend{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}header{margin:12px 0 20px}.brand{border-bottom:2px solid;padding-bottom:9px;font-weight:680;letter-spacing:.07em}.warn{color:#9b3921}.tabs,.scores,.panels{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}button,select{color:inherit;font:inherit;background:#fff;border:1px solid #c0cec9;border-radius:8px;padding:9px 14px;cursor:pointer;text-align:left}button:hover,select:hover{border-color:#0b796c}button[aria-pressed=true]{border:1px solid #103947;background:#103947;color:white}button small{display:block;color:inherit;opacity:.85}b{font-size:18px}select{max-width:100%;display:block}main{display:grid;grid-template-columns:1.55fr 1fr;gap:16px;margin:16px 0}section{background:white;border-radius:12px;padding:18px;border:1px solid #d7deda;min-width:0}
+svg{display:block;width:100%;margin:12px 0}#status{font-weight:700}.legend{justify-content:flex-start;font-size:13px}input{width:100%;accent-color:#08786b}#note{min-height:56px;padding:10px 12px;border-radius:7px;background:#f1f6f4;margin-top:10px}.scores{border-top:1px solid #d7deda;margin-top:13px;padding-top:11px}strong{display:block;font-size:20px}img{width:100%;border-radius:5px;display:block}figcaption{text-align:center;font-size:12px}.panels{margin-top:12px}footer{color:#4a6269;font-size:13px}#graph{font-size:12px}#quick{font-weight:600}#chart{padding:4px 8px;font-size:13px}.teal{color:#007767}button:focus-visible,select:focus-visible{outline:3px solid #d89045}
+@media(max-width:860px){main{grid-template-columns:1fr}body{padding:14px}.tabs button{padding:9px;font-size:14px}section{padding:13px}.tabs{gap:6px}.tabs b{font-size:15px}header>div{max-width:100%}}
+</style>
+<div class="brand"><span>ROBODOG　/　P30W</span><span>离线巡检　·　32 图 × 3 组</span></div>
+<header><div><h1>双摄要多快，才能完成巡检？</h1><p class="hint">同一批 D 场时钟，逐帧驱动模拟画面和运动。切换耗时条件查看轨迹与停车过程。</p></div>
+<div><label for="site">选择地图</label><select id="site"></select></div></header>
+<div class="tabs">
+<button data-id="native"><b>实录时延</b><small>完成 0 / 32</small></button>
+<button data-id="edge20"><b>假设 20 ms</b><small>完成 0 / 32</small></button>
+<button data-id="edge10"><b>假设 10 ms</b><small>完成 32 / 32</small></button></div>
+<main><section><div class="bar"><h2 id="title"></h2><span id="status"></span></div>
+<svg id="map" role="img" aria-label="房间布局及机身运动轨迹"></svg>
+<div class="legend"><span class="teal">━ 本组轨迹</span><span>┄ 10 ms 组全程</span><span>● 机身中心</span><span>① 至 ③ 巡检点</span></div>
+<div class="bar"><label for="clock" id="position"></label><button id="chart">定位关键时刻</button></div>
+<input type="range" min="0" max="100" value="100" id="clock" step="1">
+<div class="scores" id="scores"></div></section>
+<section><div class="bar"><h2>整对图像年龄</h2><small>单位 ms · 最多前 18 秒</small></div>
+<svg id="graph" viewBox="0 0 385 172" aria-label="图像年龄随时间变化"></svg>
+<p id="note"></p>
+<div class="bar" style="margin-top:18px"><h2 id="quick"></h2><small id="mode"></small></div>
+<div id="photos" class="panels"></div><p id="desc" class="hint"></p>
+</section></main>
+<footer>仅供仿真分析。实录保留历史整对处理时间，假设档为两路出队后传输、排队和判定的总耗时。红线 230 ms 为当前回调留出下一拍 20 ms 后的上限。10 ms 档仍有 4 张图缺少原横穿位置的合格证据。现场独立验证和在线模型均未完成。</footer>
+<script>
+const D=__ITEMS__, el=id=>document.getElementById(id),opts=el('site'),slider=el('clock'),buttons=[...document.querySelectorAll('[data-id]')];
+let pr='edge10',r,route,room,sx,sy,x,y;
+for(const [s,it] of Object.entries(D))opts.add(new Option(s+'　'+it.room.label,s));
+function draw(){
+ const j=Number(slider.value),q=route[j],at=Math.min(+r.end_ms,j*200);
+ el('position').textContent=(at/1000).toFixed(2)+' s / '+(+r.end_ms/1000).toFixed(2)+' s';
+ el('dot').setAttribute('transform','translate('+x(q[0])+' '+y(q[1])+')');
+}
+function set(){
+ const it=D[opts.value],sim=it.runs[pr],fast=it.runs.edge10,done=!!+sim.row.complete;
+ r=sim.row;route=sim.xy;room=it.room;
+ for(let b of buttons)b.setAttribute('aria-pressed',b.dataset.id===pr);
+ el('title').textContent=r.site+'　'+room.label;
+ el('status').textContent=done?'已返航':'已锁止待复核';el('status').className=done?'teal':'warn';
+ el('mode').textContent=r.mode==='gpt'?'GPTAgent 脚本':'混合架构脚本';
+ sx=room.size[0]*32;sy=room.size[1]*32;x=v=>v*32;y=v=>sy-v*32;
+ const points=a=>a.map(q=>x(q[0])+','+y(q[1])).join(' ');
+ let m=el('map');m.setAttribute('viewBox','-2 -2 '+(sx+4)+' '+(sy+4));
+ m.innerHTML='<rect width="'+sx+'" height="'+sy+'" fill="#f6f8f7" stroke="#56777d" stroke-width="2"/>'+
+ room.boxes.map(([l,b,a,t])=>'<rect x="'+x(l)+'" y="'+y(t)+'" width="'+x(a-l)+'" height="'+x(t-b)+'" fill="#b8c7c9"/>').join('')+
+ '<polyline points="'+points(fast.xy)+'" fill="none" stroke="#6f848b" stroke-dasharray="5 5" stroke-width="2"/>'+
+ '<polyline fill="none" stroke="#058370" stroke-width="3" points="'+points(route)+'"/>'+
+ room.points.map(([a,b],i)=>'<g transform="translate('+x(a)+' '+y(b)+')"><circle r="12" fill="#143947"/><text fill="white" text-anchor="middle" y="5">'+(1+i)+'</text></g>').join('')+
+ '<g id="dot"><circle r="8" fill="#ea7836" stroke="white" stroke-width="2"/></g>';
+ slider.max=route.length-1;slider.value=slider.max;draw();
+ const g=sim.age,end=g.length*.02,gy=v=>145-.43*v,ticks=[0,100,200,300];
+ el('graph').innerHTML=ticks.map(v=>'<text x="2" y="'+(gy(v)+4)+'">'+v+'</text><path stroke="#d5dddd" d="M32 '+gy(v)+'H382"/>').join('')+
+ '<polyline fill="none" stroke="#0b8273" stroke-width="1.4" points="'+g.map((v,i)=>(32+348*i/g.length)+','+gy(v)).join(' ')+'"/><path stroke="#b33b20" stroke-dasharray="4 3" d="M32 '+gy(230)+'H382"/>'+
+ '<text x="32" y="166">0 s</text><text text-anchor="end" x="380" y="166">'+end.toFixed(2)+' s</text>';
+ const values=done?[[r.acks+'/'+r.steps,'签收步骤'],[(+it.zone.body_before_ms/1000).toFixed(2)+' s','入区前停稳'],[(+r.home_mm).toFixed(1),'返航误差 mm']]:[[r.fault_ms,'触发 ms'],[r.yaw_ramp_ms,'转速归零 ms'],[r.remaining_motion_ms,'运动余时 ms']];
+ el('scores').innerHTML=values.map(([v,k])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('');
+ el('note').textContent=done?'前摄在 '+r.first_alarm_ms+' ms 报警，'+r.resume_ms+' ms 恢复。'+(+it.info.prior_both?'两处横穿均有充分证据，仅供离线调度。':'原 1.40 m 横穿证据不足，保留复核。'):'第 '+r.fault_ms+' ms 图像超时，已撤销运动请求。'+(pr==='native'?'本回合未起步。':'转速归零与机身停稳分开计时。');
+ el('quick').textContent=done?'三站取证':'未进站';
+ el('photos').innerHTML=done?it.stops.map(z=>'<figure><img alt="第 '+z.id+' 站" src="data:image/png;base64,'+z.photo+'"><figcaption>'+z.id+' 站 · '+z.mm+' mm</figcaption></figure>').join(''):'';
+ el('desc').textContent=done?'照片来自模拟巡检点，数值为签收时的位置误差。':'本回合没有站点照片。虚线为同图 10 ms 条件下的完整路径。';
+}
+for(let b of buttons)b.onclick=()=>{pr=b.dataset.id;set()};opts.onchange=set;slider.oninput=draw;
+el('chart').onclick=()=>{slider.value=Math.round(Number(r.fault_ms||r.first_alarm_ms)/200);draw()};opts.value='V702';set();
+</script></html>

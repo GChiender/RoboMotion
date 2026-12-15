@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>P30W · 巡检逐站复核</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff3f4;color:#142f40;font:14px/1.55 "Noto Sans CJK SC","Microsoft Yahei",sans-serif;font-variant-numeric:tabular-nums}main{width:min(1264px,94%);margin:auto;padding:26px 0}
+header,.line,.controls,.legend,.mark,.key,.pair,.clock,.heading{display:flex;align-items:center;gap:10px}.line,header,.pair{justify-content:space-between;flex-wrap:wrap}
+header{padding:0 0 19px}h1,h2,p{margin:0}h1{font-size:26px;letter-spacing:.03em}h2{font-size:19px}.mark i{background:#143543;color:white;border-radius:12px;display:grid;place-items:center;width:46px;height:46px}
+small,.sub,footer{font-size:13px;color:#536d7b}.tag,.badge{font-size:12px;font-weight:700;display:inline-block;padding:4px 9px;border-radius:6px;background:#def1eb;color:#0c665b}
+.grid{display:grid;grid-template-columns:1.26fr 1fr;gap:18px}
+section{min-width:0;padding:20px 22px;background:white;border:1px solid #d9e3e7;border-radius:18px;box-shadow:0 4px 9px #1b374105}
+.num{font:600 13px ui-monospace,monospace;color:#007971;border:1px solid #98c8c3;padding:4px 6px;border-radius:5px}
+.stats{border:1px solid #d8e3e5;margin-bottom:18px;background:#153642;color:#fff;display:grid;grid-template-columns:repeat(4,1fr);padding:17px 5px;border-radius:15px}
+.stats>div{padding:0 24px;border-right:1px solid #41606c}.stats>div:last-child{border:0}.stats small{display:block;color:#c2d8dd}.stats b{font-size:24px;font-family:ui-monospace,monospace;letter-spacing:.02em}
+.warn{color:#ffb990}.mint{color:#7ae3cb}
+.controls{margin:14px 0;flex-wrap:wrap}
+button,select{font:inherit;font-size:14px;font-weight:500;color:#143543;min-height:38px;cursor:pointer;border:1px solid #d5e1e5;border-radius:8px;background:#f6f8f9;padding:6px 9px;min-width:0;max-width:100%}
+select{flex:1;background:white}button:hover,select:hover{border-color:#008675}button[aria-pressed=true]{background:#153e4b;color:white;border-color:#153e4b}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #1c80b3;outline-offset:2px}
+#events{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:14px}#events button{padding:7px 2px;font-size:13px}
+#plan{display:block;width:100%;max-height:354px;background:#f0f5f6;border-radius:10px}
+#name{font-size:15px}.legend{font-size:12px;flex-wrap:wrap}.legend i{display:inline-block;width:16px;border-top:3px solid #d17a27;margin-right:4px;vertical-align:middle}.legend .ext{border-color:#047974;border-top-style:dashed}
+.clock{margin:10px 0}.clock input{accent-color:#08786d;min-width:0;flex:1}output,#time{font:600 13px ui-monospace,monospace}#time{min-width:58px;text-align:right}
+#target{font-size:13px}.row{display:grid;grid-template-columns:1.3fr repeat(3,1fr);gap:5px;padding:6px 0;text-align:right;border-bottom:1px solid #e4ebed}.row span:first-child{text-align:left}
+.row:last-child{color:#065f59;font-weight:600}.pair{margin:9px 0}#result{padding:12px 14px;border-radius:10px;background:#fff4dc;color:#794803}#result strong{display:block;font-size:17px}#result.good{color:#075e55;background:#e5f7f1}#result.bad{color:#92372d;background:#fce8e4}
+#log{margin:10px 0}.station{position:relative;display:flex;gap:12px;padding:11px 0;border-bottom:1px solid #e7ecee;min-height:80px}.station>i{border-radius:50%;display:grid;place-items:center;width:30px;height:30px;color:#657886;background:#eff2f4;flex-shrink:0;font-style:normal;font-weight:bold}.observed>i{background:#daf0eb;color:#06665e}.station.bad>i{color:#962e26;background:#ffe7e3}.station>div{flex:1;min-width:0}.station b{font-size:14px}.station.bad b{color:#a0402d}
+.kicker{line-height:1.7;margin:8px 0;font-size:13px;color:#506b79}.note{padding:11px 13px;border-radius:10px;background:#f0f5f6;font-size:13px}footer{margin-top:16px}
+@media(max-width:1050px){main{max-width:760px}.grid{grid-template-columns:1fr}.stats>div{padding:0 12px}.stats b{font-size:20px}}
+@media(max-width:560px){main{width:94%;padding-top:14px}h1{font-size:21px}h2{font-size:17px}section{padding:15px 12px}.stats{grid-template-columns:1fr 1fr;row-gap:12px;padding:12px 0}.stats>div{padding:0 10px}.stats>div:nth-child(even){border:0}.stats small,.sub,small{font-size:12px}.controls{gap:5px}button,select{padding:6px;font-size:13px}.mark i{width:36px;height:36px}header>.sub{display:none}.clock{gap:5px}#events{grid-template-columns:repeat(2,1fr)}#target{font-size:12px}.row{gap:2px}.station{gap:7px}.num{font-size:11px}.tag{padding:3px 5px}}
+</style></head>
+<body><main>
+<header><div class="mark"><i><svg width="32" height="32" viewBox="0 0 40 40" fill="none" stroke="#93ebd5" stroke-width="2.6"><path d="M9 27V12h20v15H19"/><circle cx="9" cy="28" r="3" fill="#153642"/><circle cx="29" cy="12" r="3" fill="#153642"/><circle cx="19" cy="27" r="3" fill="#153642"/></svg></i><div><h1>巡检逐站复核</h1><small>P30W-C0-HW0D3　 /　离线物理仿真</small></div></div><div class="sub">一次横穿　·　三站巡检　·　返回起点</div></header>
+<div id="stats" class="stats"></div>
+<div class="grid">
+<section><div class="line"><div class="heading"><span class="num">01</span><h2>第三站进站路线</h2></div><span class="tag">32 组配对</span></div>
+<div class="controls"><button id="prev" aria-label="上一张地图">←</button><select id="site" aria-label="路线地图"></select><button id="next" aria-label="下一张地图">→</button></div>
+<div class="pair"><b id="name"></b><div class="legend"><span><i></i>原路</span><span><i class="ext"></i>末段延长 ⅓</span></div></div>
+<svg id="plan" viewBox="0 0 760 480" role="img" aria-label="俯视图，数字为站点，色环为机器人"></svg>
+<div class="clock"><button id="focus">第三站</button><button id="zoom" aria-pressed="false">放大</button><input type="range" aria-label="仿真时间" min="0" step="100" id="scrub"><output id="time"></output></div>
+<div id="target"></div><p class="kicker" id="detail"></p><small>表内为第三站误差。位置与航向限值分别为 80 mm 和 5°。拖动时间轴查看机器人位置，色环跟随各自的轨迹。每格 1 米。</small>
+</section>
+<section><div class="line"><div class="heading"><span class="num">02</span><h2>面板与接点复核</h2></div><span class="tag">独立实验</span></div>
+<div class="controls"><select id="ref" aria-label="接点实验地图"><option>K601</option><option>K614</option></select><select id="mode" aria-label="调度架构"><option value="hybrid">混合架构</option><option value="gpt">GPTAgent</option></select></div>
+<div id="events"></div><div id="result" aria-live="polite"></div>
+<div id="log"></div><div class="note" id="modeInfo"></div>
+<p class="kicker">接点实验只在 K601、K614 的原路上运行，独立于路线选择。故障真值只用于事后评分。若画面和接点同时假正常，系统仍可能误签。</p>
+</section></div>
+<footer>本页只读，内嵌仿真记录。两种架构均使用脚本模拟提案，未调用在线模型，结果不代表实机验收。</footer>
+</main>
+<script>
+'use strict';
+const db=@@RECORD@@;
+const $=s=>document.getElementById(s),secs=t=>(Number(t)/1000).toFixed(1)+' s',cases=Object.values(db.cases)
+const summaries=[['原路通过',db.maps.filter(m=>m.pair.before).length,32],['延长通过',db.maps.filter(m=>m.pair.after).length,32],['故障拦截',cases.filter(c=>c.withheld==='1').length,cases.filter(c=>c.event!=='ok').length],['双假正常误签',cases.filter(c=>c.alarm_signed==='1').length,cases.filter(c=>c.event==='common').length]]
+$('stats').innerHTML=summaries.map(([label,n,all],i)=>'<div><small>'+label+'</small><b class="'+(i===3?'warn':i===2?'mint':'')+'">'+n+' / '+all+'</b></div>').join('')
+const arch=id=>id==='hybrid'?'混合架构':'GPTAgent'
+db.maps.forEach(({layout:m})=>$('site').add(new Option(m.id+' · '+m.label,m.id)))
+const active=()=>db.maps[$('site').selectedIndex], X=x=>20+x*40,Y=y=>464-y*40
+function route(){
+ const {layout:m,pair,runs,stops}=active()
+ $('name').textContent=m.id+' · '+arch(pair.provider)
+ const [w,h]=m.size
+ let svg='<defs><pattern id="grid" width="40" height="40" x="20" y="24" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" stroke="#cbdbe0" fill="none"/></pattern></defs><rect x="20" y="'+Y(h)+'" width="'+w*40+'" height="'+h*40+'" fill="url(#grid)" stroke="#97aeb9" stroke-width="2"/>'
+ const zoomed=$('zoom').getAttribute('aria-pressed')==='true'
+ $('plan').setAttribute('viewBox',zoomed?'472 9 285 180':'0 0 760 480')
+ for(const [a,b,c,d] of m.boxes)svg+='<rect x="'+X(a)+'" y="'+Y(d)+'" width="'+(c-a)*40+'" height="'+(d-b)*40+'" rx="3" fill="#849daa" stroke="#547282"/>'
+ runs.forEach(({path},j)=>{svg+='<polyline points="'+path.map(([t,x,y])=>X(x).toFixed(1)+','+Y(y).toFixed(1)).join(' ')+'" stroke="'+(j?'#037c75':'#d77e29')+'" stroke-width="'+(j?4:6)+'" stroke-dasharray="'+(j?'10 6':'none')+'" stroke-linejoin="round" fill="none"/>'})
+ ;[m.start,...m.points].forEach(([x,y],i)=>{svg+='<g transform="translate('+X(x)+' '+Y(y)+')"><circle r="19" fill="#153642" stroke="white" stroke-width="3"/><text text-anchor="middle" y="8" font-size="24" font-weight="bold" fill="white">'+(i||'起')+'</text></g>'})
+ svg+='<path d="M38 416v10h80v-10" stroke="#153642" stroke-width="2" fill="none"/><text x="56" y="410" font-size="20">2 m</text>'
+ $('plan').innerHTML=svg+'<circle id="p0" r="30" stroke="#c16716" stroke-width="5" fill="none"/><circle id="p1" r="23.5" stroke="#037c75" stroke-width="5" fill="none"/>'
+ if(zoomed){
+   const markers=$('plan').querySelectorAll('g')
+   for(const el of markers)el.setAttribute('transform',el.getAttribute('transform')+' scale(.44)')
+   for(const el of $('plan').querySelectorAll('polyline')){
+     el.setAttribute('stroke-width',el.getAttribute('stroke-width')*.45)
+     if(el.getAttribute('stroke-dasharray')!=='none')el.setAttribute('stroke-dasharray','5 3')
+   }
+   $('p0').setAttribute('r',14);$('p1').setAttribute('r',11)
+   for(const el of [$('p0'),$('p1')])el.setAttribute('stroke-width',2)
+ }
+ $('scrub').max=Math.max(...runs.map(r=>r.duration))
+ $('target').innerHTML=[['第三站','到站航向','复核航向','复核位置'],...stops.map(s=>[s.variant,s.arrival_deg.toFixed(2)+'°',s.final_deg.toFixed(2)+'°',s.final_mm.toFixed(1)+' mm'])].map(row=>'<div class="row">'+row.map(x=>'<span>'+x+'</span>').join('')+'</div>').join('')
+ $('detail').textContent='两路前 '+secs(pair.shared_ms)+' 记录一致，共 '+pair.identical_frames+' 帧相同图像。全程分别为 '+secs(runs[0].duration)+' 和 '+secs(runs[1].duration)+'。'
+ focusStop()
+}
+function seek(){
+ const t=+$('scrub').value
+ $('time').textContent=secs(t)
+ active().runs.forEach(({path},i)=>{
+ const [,x,y]=path.findLast(a=>a[0]<=t)||path[0],pt=$('p'+i)
+ pt.setAttribute('cx',X(x));pt.setAttribute('cy',Y(y))
+ })
+}
+function focusStop(){$('scrub').value=active().stops[0].inspected_ms;seek()}
+$('zoom').onclick=()=>{
+ const z=$('zoom').getAttribute('aria-pressed')==='true'
+ $('zoom').setAttribute('aria-pressed',!z);$('zoom').textContent=z?'放大':'全图'
+ route()
+}
+$('site').onchange=route;$('scrub').oninput=seek;$('focus').onclick=focusStop
+;[-1,1].forEach(n=>{$(n<0?'prev':'next').onclick=()=>{$('site').selectedIndex=($('site').selectedIndex+n+32)%32;route()}})
+const labels={ok:'正常',absent:'接点缺失',trip:'面板卡绿',red:'面板报警',stale:'接点过期',copy:'复制票据',late:'接点晚到',common:'双假正常'}
+const reason={matched:'核对一致',contact_missing:'未收到接点',contact_trip:'接点报警',contact_stale:'接点过期',contact_wrong_ticket:'票据不匹配',contact_order:'接点晚到',panel_alarm:'面板报警'}
+let eventKey='trip'
+for(const [key,label] of Object.entries(labels)){
+ const btn=document.createElement('button')
+ btn.textContent=label;btn.dataset.event=key;btn.onclick=()=>{eventKey=key;inspect()};$('events').append(btn)
+}
+function inspect(){
+ for(const el of $('events').children)el.setAttribute('aria-pressed',el.dataset.event===eventKey)
+ const c=db.cases[$('ref').value+'/'+$('mode').value+'/'+eventKey],error=c.alarm_signed==='1',passed=c.passed==='1'
+ $('result').className=error?'bad':passed?'good':''
+ const title=error?'误签 · 第 2 站报警未被识别':passed?'通过 · 三站签收并返程':'复核 · 第 '+c.observed+' 站'+reason[c.reason]
+ $('result').innerHTML='<strong>'+title+'</strong>签收 '+c.steps.filter(s=>s.approved==='1').length+' / 3 站'+(error?'，其中误签 1 站':'')+'　·　结束 '+secs(c.end_ms)
+ $('log').innerHTML=[0,1,2].map(i=>{
+   const s=c.steps[i],bad=s&&(s.approved!=='1'||s.truth==='alarm'),falseOk=s&&s.approved==='1'&&s.truth==='alarm'
+   const top=s?(falseOk?'误签':s.approved==='1'?'已签收':'未签收'):'未到达'
+   return '<div class="station '+(s?'observed':'')+(bad?' bad':'')+'"><i>'+(i+1)+'</i><div><div class="line"><b>'+top+'</b><small>'+(s?'判定 '+secs(s.decision_ms):'—')+'</small></div>'+(s?'<div>画面'+(s.classification==='alarm'?'报警':'正常')+' · '+reason[s.reason]+' · '+s.packets+' 份接点</div><small>拍照 '+secs(s.at_ms)+'　等待 '+s.delay_ms+' ms　真值'+(s.truth==='alarm'?'报警':'正常')+'</small>':'<small>此前已停止，无本站记录</small>')+'</div></div>'
+ }).join('')
+ $('modeInfo').textContent=arch(c.provider)+'模拟提案 '+c.attempts+' 次，'+(c.fallback==='1'?'超时后回退。':'未触发回退。')+(c.same?'两种架构的计划、状态、图像、面板和判定一致。':'两种架构结果存在差异。')
+}
+$('ref').onchange=inspect;$('mode').onchange=inspect;route();inspect()
+</script></body></html>

@@ -1,0 +1,45 @@
+<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>P30W · 巡检环境目录</title>
+<style>
+*{box-sizing:border-box} body{background:#eff4f6;color:#153440;margin:0;font:15px/1.6 system-ui,sans-serif}
+main{margin:auto;max-width:1120px;padding:38px 22px}header{padding:27px 32px;border-radius:16px;background:#133542;color:white}
+header span{font-size:13px;letter-spacing:.075em;color:#98e5db}h1{font-size:28px;margin:.35em 0}header p{color:#d5e6e9;margin:.4em 0}a{color:#9ff4d6;text-decoration:underline;text-underline-offset:4px}
+form{display:flex;gap:12px;flex-wrap:wrap;margin:22px 0 10px}input,select,button{font:inherit;border:1px solid #bbcdd3;background:white;color:inherit;border-radius:8px;padding:10px;min-width:0}input{flex:1 1 265px}button{cursor:pointer}button:hover{background:#d8f6eb}
+#count{font-size:14px;margin:12px 0;color:#406374}details{border:1px solid #dbe6eb;border-radius:10px;margin-bottom:6px;background:white;overflow:hidden}
+summary{display:grid;align-items:center;grid-template-columns:90px minmax(0,1.6fr) minmax(0,1fr) 120px 18px;gap:12px;padding:14px 20px;cursor:pointer}
+summary:hover,details[open] summary{background:#f7fcfc}summary:after{content:'＋';color:#527887}details[open] summary:after{content:'−'}
+summary b{font:600 15px monospace}summary strong{font-weight:600}small{font-size:13px;color:#516977}em{font-style:normal;color:#047363;font-weight:600;font-size:13px}
+section{padding:12px 20px 17px;overflow-wrap:anywhere;font-size:13px;color:#496372}code{display:block;color:#133542;user-select:all;background:#f1f6f8;padding:7px 10px;border-radius:5px;margin:5px 0 8px}
+@media(max-width:680px){main{padding:14px}header{padding:20px}h1{font-size:24px}form{gap:8px}input{width:100%;flex-basis:100%}select{flex:auto;max-width:100%}summary{grid-template-columns:auto minmax(0,1fr) auto;padding:11px 13px;gap:5px 10px}summary small:first-of-type{grid-row:2;grid-column:2}summary small+small,em{grid-row:3;grid-column:2}summary:after{grid-column:3;grid-row:1}}
+</style>
+<main><header><span>P30W-C0-HW0D3　 /　 离线仿真</span><h1>巡检环境目录</h1>
+<p id="intro"></p><p>展开查看几何摘要和本轮复跑命令。历史地图仅用于检索，任务通过情况按各版报告判定。</p><a href="逐站复核.html">查看本轮路线和故障复盘 ↗</a></header>
+<form id="filters"><input id="find" type="search" placeholder="搜索编号、名称、类型或摘要" aria-label="搜索环境">
+<select id="scope" aria-label="试验范围"><option value="">所有版本</option><option value="current">本轮复跑</option><option value="past">历史地图</option></select>
+<select aria-label="布局类型" id="family"><option value="">全部布局类型</option></select><button type="reset">重置</button></form>
+<p aria-live="polite" id="count"></p><div id="list"></div></main>
+<script>
+const rows=@@DATA@@,el=id=>document.getElementById(id),family=el('family'),scope=el('scope')
+const families=[...new Set(rows.map(r=>r[2]))].sort((a,b)=>a.localeCompare(b,'zh'))
+el('intro').textContent=rows.length+' 张地图　/　'+families.length+' 个布局标签　/　'+rows.filter(r=>r[5]).length+' 张已完成本轮正常接点回归'
+families.forEach(s=>family.add(new Option(s,s)))
+function add(parent,name,value){let e=document.createElement(name);e.textContent=value;parent.append(e);return e}
+function draw(){
+ const key=el('find').value.toLowerCase().trim(),dest=el('list'),found=rows.filter(r=>
+ (!scope.value||Boolean(r[5])===(scope.value==='current'))&&(!family.value||r[2]===family.value)&&r.slice(0,5).join(' ').toLowerCase().includes(key))
+ el('count').textContent=found.length?'显示 '+found.length+' / '+rows.length+' 张地图':'没有符合条件的地图，请调整筛选项。'
+ dest.replaceChildren()
+ for(const [id,label,tag,grid,shape,mode] of found){
+  const d=add(dest,'details',''),s=add(d,'summary','')
+  add(s,'b',id);add(s,'strong',label);add(s,'small',tag);add(s,mode?'em':'small',mode?'本轮 · 正常接点':'历史地图')
+  d.addEventListener('toggle',()=>{
+   if(!d.open||d.children.length>1)return
+   const info=add(d,'section','')
+   if(mode){add(info,'span',(mode==='gpt'?'GPTAgent':'混合架构')+' · 脚本提案，工作树根目录运行');add(info,'code','Tools/p30w_motion/s2r_station/rerun.sh demo-route '+id)}
+   for(const [name,value] of [['厘米栅格 SHA-256',grid],['几何形状 SHA-256',shape]]){add(info,'span',name);add(info,'code',value)}
+  })
+ }
+}
+el('filters').oninput=draw;el('filters').onreset=()=>setTimeout(draw);el('filters').onsubmit=e=>e.preventDefault();draw()
+</script></html>

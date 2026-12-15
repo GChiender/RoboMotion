@@ -1,0 +1,54 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>P30W · 巡检环境与制动复核</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f8;color:#183043;font:15px/1.55 "Noto Sans CJK SC",sans-serif}header{background:#112f3e;color:white;padding:22px max(4vw,18px);display:flex;justify-content:space-between;align-items:center;gap:16px}header b{color:#8ae1c7}h1,h2,p{margin:0}h1{font-size:clamp(20px,2vw,29px)}h2{font-size:21px}main{max-width:1400px;margin:24px auto;padding:0 3vw;display:grid;grid-template-columns:minmax(250px,28%) minmax(0,1fr);gap:22px}aside,article{background:white;border:1px solid #dce5e9;border-radius:12px;padding:20px;min-width:0}input,select,button{font:inherit;background:white;color:inherit;border:1px solid #bfced4;border-radius:6px;padding:8px 11px;width:100%;margin:4px 0}button{cursor:pointer;text-align:left;margin:0;border:none;border-bottom:1px solid #e1eaec;border-radius:0}button:hover{background:#e9f6f4}button[aria-pressed=true]{background:#d6f4eb;border-left:4px solid #00816c}small,.sub{color:#546874;font-size:13px}#items{overflow-y:auto;max-height:66vh;margin-top:8px}#items b{font-family:monospace;color:#006f64}#map{width:100%;height:clamp(250px,40vh,420px);display:block;background:#f6fafb;margin:13px 0 6px}.line{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.line select{width:auto;max-width:100%}#facts{display:grid;grid-template-columns:repeat(4,1fr);margin-top:12px;gap:10px}#facts div{background:#f1f6f7;padding:10px;border-radius:6px}strong{font-size:21px;color:#0a4f58;display:block}.warn{color:#9f421a;font-weight:bold}#chart{width:100%;height:auto;display:block}summary{cursor:pointer}details{margin-top:12px;overflow-wrap:anywhere}code{font-size:12px}a{color:#006b68}svg text{font-family:sans-serif}#result{border-top:1px solid #cddade;padding-top:12px;margin-top:14px}#total{display:block;margin-top:8px}label{font-size:13px;font-weight:600}#scope{max-width:22em;font-size:14px} @media(max-width:780px){main{grid-template-columns:minmax(0,1fr);gap:12px;margin:12px auto}aside,article{padding:14px}#items{max-height:135px}header{display:block}#facts{grid-template-columns:repeat(2,1fr)}#scope{margin-top:6px}h2{font-size:18px}}
+</style>
+<header><div><b>P30W-C0-HW0D3　/　MuJoCo</b><h1>巡检环境与制动复核</h1></div><div id="scope">532 张地图 · 128 次异常模拟<br>仅供离线复核，未连接设备</div></header>
+<main><aside><label for="search">查找环境</label><input id="search" type="search" placeholder="编号、名称或场景类别">
+<select id="filter" aria-label="试验范围"><option value="new">本轮复测 · 32 张</option><option value="all">全部环境 · 532 张</option><option value="again">前进停稳后再次超限</option></select>
+<small id="total"></small><div id="items"></div></aside>
+<article id="card"><div class="line"><h2 id="title"></h2><select id="test" aria-label="异常类型"><option value="drive">前进中 · IMU 板时异常</option><option value="imuGap">8 秒 · IMU 板时异常</option><option value="mitGap">8 秒 · MIT 板时异常</option><option value="rxGap">8 秒 · IMU 收包超时</option></select></div>
+<p class="sub" id="meta"></p><svg id="map" role="img" aria-label="障碍物与站点平面图"></svg><p class="sub" id="legend"></p>
+<div id="result"><div class="line"><b id="mode"></b><span class="warn" id="status"></span></div><div id="facts"></div><svg id="chart" viewBox="0 0 690 150" role="img" aria-label="停车后相对位移曲线"></svg><p class="sub" id="note"></p></div>
+<details><summary>来源与校验</summary><code id="source"></code></details></article></main>
+<script>
+const rooms=__MAPS__, el=id=>document.getElementById(id);
+let site='V730';
+const keys=Object.keys(rooms).sort(), test=el('test'), search=el('search'), filter=el('filter');
+function show(){
+ const m=rooms[site], r=m.runs[test.value], [w,h]=m.size;
+ el('title').textContent=site+'　'+m.label;
+ el('meta').textContent=m.family+'　·　'+w+' × '+h+' m　·　'+m.boxes.length+' 处障碍　·　'+m.points.length+' 个目标点';
+ test.hidden=!r;el('result').hidden=!r;
+ const svg=el('map');svg.setAttribute('viewBox',[-.35,-.35,w+.7,h+.7].join(' '));
+ let html='<defs><pattern id="grid" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M0,1 V0 H1" stroke="#ccdce1" fill="none" stroke-width=".025"/></pattern></defs><rect width="'+w+'" height="'+h+'" fill="url(#grid)" stroke="#839da8" stroke-width=".055"/>';
+ m.boxes.forEach(([a,b,c,d])=>html+='<rect x="'+a+'" y="'+(h-d)+'" width="'+(c-a)+'" height="'+(d-b)+'" fill="#456070" rx=".04"/>');
+ const point=([x,y],color,label)=>'<circle cx="'+x+'" cy="'+(h-y)+'" r=".26" fill="'+color+'"/><text text-anchor="middle" x="'+x+'" y="'+(h-y+.11)+'" fill="white" font-size=".32">'+label+'</text>';
+ if(r)html+='<polyline fill="none" stroke="#007e69" stroke-width=".087" stroke-linecap="round" points="'+r.path.map(([x,y])=>x+','+(h-y)).join(' ')+'"/>';
+ html+=point(m.start,'#007e69','S');m.points.forEach((q,i)=>html+=point(q,'#2969ad',i+1));
+ if(r){let [x,y]=r.path.at(-1);html+='<circle cx="'+x+'" cy="'+(h-y)+'" r=".33" fill="none" stroke="#ce511c" stroke-width=".08"/>'}
+ svg.innerHTML=html;
+ el('legend').textContent='每格 1 m　S 起点　蓝色为目标点　'+(r?'绿色为异常前轨迹　橙圈为复核位置':'历史建模，本轮未复测');
+ el('source').textContent=m.source+'　地图形状 SHA-256 '+m.shape+(r?'　试验轨迹 SHA-256 '+r.digest:'');
+ if(!r)return;
+ el('mode').textContent=(r.provider==='hybrid'?'混合架构':'GPTAgent')+' · 脚本提案 · '+(r.ms/1000).toFixed(2)+' s 停止派单';
+ el('status').textContent=r.later?'静止满 2 秒后再次超限':'保留复核，未重启';
+ el('facts').innerHTML=[['指令归零',r.zero+' ms'],['末次超限结束',r.quiet+' ms'],['最大余移',r.travel+' mm'],['最大转角',r.turn+'°']].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('');
+ const chart=el('chart'),ticks=[0,1,2,3,4,5,6,7],sc=40;
+ chart.innerHTML='<g font-size="13" fill="#4e6873">'+[0,20,40].map(n=>'<text x="6" y="'+(116-n*2.3)+'">'+n+'</text><path stroke="#d8e3e7" d="M40,'+(112-n*2.3)+'h610"/>').join('')+ticks.map(t=>'<text x="'+(36+610*t/7)+'" y="136">'+t+'s</text>').join('')+'</g><polyline fill="none" stroke="#007a68" stroke-width="2.6" points="'+r.series.map((n,i)=>(40+610*i/350)+','+(112-n*2.3)).join(' ')+'"/>';
+ el('note').textContent='曲线为复核后 7 秒的水平位移（mm），每 20 ms 一点。异常可见至控制复核 '+r.wait+' ms。起始前向指令 '+r.vx.toFixed(3)+' m/s，角速度 '+r.w.toFixed(3)+' rad/s。假设双摄按时到达，无实机停车保证。';
+}
+function list(){
+ const query=search.value.trim().toLowerCase();
+ const matches=keys.filter(s=>{const m=rooms[s];return (filter.value==='all'||(filter.value==='again'?m.runs.drive?.later:m.runs.drive))&&[s,m.family,m.label].join(' ').toLowerCase().includes(query)});
+ el('total').textContent=matches.length?'找到 '+matches.length+' 张地图':'未找到，试试其他名称或范围';
+ const root=el('items');root.replaceChildren();el('card').hidden=!matches.length;if(!matches.length)return;
+ if(!matches.includes(site))site=matches[0];
+ for(const s of matches){
+  const b=document.createElement('button'),id=document.createElement('b');id.textContent=s;
+  b.append(id,'　'+rooms[s].label);b.setAttribute('aria-pressed',site===s);
+  b.onclick=()=>{site=s;root.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));show()};root.append(b);
+ }
+ root.scrollTop=Math.max(0,root.querySelector('[aria-pressed=true]').offsetTop-root.offsetTop-85);show();
+}
+search.oninput=list;filter.onchange=list;test.onchange=show;list();
+</script></html>

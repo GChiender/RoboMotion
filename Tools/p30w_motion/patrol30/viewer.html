@@ -1,0 +1,100 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P30W · Agent 巡检回放</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f4f5;color:#152e3c;font:15px system-ui,"Noto Sans CJK SC",sans-serif}
+header{background:#112e3d;color:#fff;padding:18px max(calc((100vw - 1280px)/2),3%);display:flex;align-items:center;gap:18px}
+header b{font-size:20px}header span{font:13px monospace;color:#addad5;margin-left:auto}main{width:min(1280px,94%);margin:22px auto}
+section{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(315px,1fr);gap:16px}
+article,aside{background:white;border:1px solid #d8e2e5;border-radius:13px;padding:19px}
+nav,.line,.legend{display:flex;gap:12px;align-items:center;flex-wrap:wrap}nav{margin-bottom:16px}
+select,button{font:inherit;border:1px solid #c6d6da;background:white;color:inherit;border-radius:8px;padding:8px 14px;cursor:pointer}
+button:hover,button:focus-visible,select:hover{border-color:#167974;background:#effcfa}nav select{min-width:225px}
+#summary{margin-left:auto;color:#346369}h1,h2,p{margin:0}h1{font-size:22px}h2{font-size:17px}p{line-height:1.7}
+small,.muted,.legend{color:#57717d;font-size:13px}.legend{justify-content:center;gap:22px;margin:6px 0 17px}
+#board{display:block;width:100%;height:clamp(325px,49vh,570px);margin:6px auto}
+#play,#group button.active{background:#096f69;border-color:#096f69;color:white}
+#scrub{flex:1;min-width:100px;accent-color:#087c78}#stamp{font:13px monospace}
+#group{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:12px 0 15px}
+#group button:nth-child(n+31):not(.active){background:#eef5fd;color:#335b85}
+@media(min-width:861px) and (max-height:690px){header{padding-block:8px}main{margin:10px auto}nav{margin-bottom:8px}#board{height:285px}article,aside{padding:12px}.legend{margin:1px auto 6px}}
+#group button{font:13px monospace;padding:8px 3px}#group .warn{border-color:#c18550;color:#ae490f}
+#status{font-size:13px;background:#d7f6ed;color:#096953;padding:5px 10px;border-radius:8px;margin-left:auto}
+#status.warn{color:#9a4318;background:#fff1d7}
+.readout{display:flex;background:#f2f7f8;padding:13px;border-radius:9px;margin:14px 0;justify-content:space-between;gap:6px}
+.readout b{display:block;font-size:18px;font-variant-numeric:tabular-nums;margin-top:4px}
+#events{height:176px;overflow-y:auto;margin:8px 0;border-top:1px solid #e0e9eb}
+#events button{border:0;display:flex;width:100%;line-height:1.25;gap:10px;font-size:13px;text-align:left;border-radius:0}
+#events button.active{color:#046259;background:#dbf4ec;font-weight:bold}
+#events time{font-family:monospace;color:#617584;min-width:56px}
+#lamps{display:flex;gap:10px;margin:10px 0 14px}#lamps button{padding:5px;flex:1;font-size:12px;max-width:33%}#lamps img{display:block;width:100%;border-radius:4px;margin-bottom:3px}
+#lamps .alarm{color:#a74020;border-color:#c77653}.foot{font-size:13px;color:#506977;margin-top:14px}
+#activity{font-weight:600}hr{border:0;border-top:1px solid #dce8e8;margin:15px 0}
+@media(max-width:860px){section{grid-template-columns:1fr}header span{display:none}#summary{margin-left:0}article,aside{padding:14px}h1{font-size:19px}select{max-width:100%}}
+</style>
+<header><b>P30W　巡检轨迹回放</b> 离线仿真 <span>AGENT LAB　/　P30W-C0-HW0D3　/　2026-12-12</span></header>
+<main><nav><label>环境　<select id="scene"></select></label><label>试验　<select id="mode"></select></label><b id="summary"></b></nav>
+<section><article><div class="line"><h1 id="title"></h1><span id="status"></span></div><p class="muted" id="desc"></p>
+<svg viewBox="0 0 650 450" id="board" aria-label="巡检场地平面图与行走轨迹"></svg>
+<div class="legend"><span style="color:#607c98">┄ 规划路径</span><span style="color:#00776e">━ 实际模拟轨迹</span><span style="color:#b9521d">▲ 机头朝向</span></div>
+<div class="line"><button id="play">播放</button><input type="range" id="scrub" aria-label="模拟时间" min="0" step="1" value="0"><span id="stamp"></span><select id="speed" aria-label="回放速度"><option>1×</option><option>5×</option><option selected>15×</option><option>40×</option></select></div>
+<div class="readout"><div><small>当前动作</small><b id="activity"></b></div><div><small>水平速度</small><b id="velocity"></b></div><div><small>全程回执</small><b id="done"></b></div></div>
+<div class="line"><button id="cross">跳到事件</button><button id="end">查看终点</button><span class="muted" id="reason"></span></div>
+</article>
+<aside><h2>36 种环境　<small>末行 6 张为新增复验图</small></h2><div id="group"></div>
+<h2>巡点影像　<small>合成面板 · 点击定位时间</small></h2><div id="lamps"></div>
+<h2>调度记录　<small>点击跳转</small></h2><div id="events"></div>
+</aside></section>
+<p class="foot">全身试验使用 MuJoCo 自由基座和冻结的原厂策略。简化试验采用本台偏航模型及假设的平移动力学。回放以 0.2 秒展示，原始运动记录间隔为 0.02 秒。地图、定位、横穿事件和巡点面板均为模拟输入。此页不连接设备。</p>
+</main>
+<script>
+const [modes,data]=/*DATA*/;
+const $=id=>document.getElementById(id), text=(id,v)=>$(id).textContent=v;
+const skill={navigate:'前往巡点',inspect:'图像点检',return_home:'返程'};
+const names={QUEUED:'已入队',ACCEPTED:'接受',HOLD:'保持停止',RUNNING:'执行',REVIEW:'等待复核',STEP_DONE:'已到位',COMPLETED:'已返程'};
+const why={person:'行人占道',occluded:'视线受阻',occupied:'通道占用',wait_clear:'确认持续净空',lost_pose_ok:'定位失效',lost_connected:'连接中断',action_timeout:'动作超时',collision:'仿真触墙',lost_healthy:'状态异常',arrival_unconfirmed:'到位误差超限',await_clearance:'等待测距'};
+let s,r,k=0,pts,playing=false,frame,latest=-1,offset=0;
+for(const [i,d] of data.entries()){$('scene').add(new Option(d.id+'　'+d.name,i));const b=document.createElement('button');b.textContent=d.id;b.title=d.name;b.onclick=()=>{$('scene').value=i;load()};$('group').append(b)}
+for(const [m,v] of Object.entries(modes))$('mode').add(new Option(v,m));
+function pause(){playing=false;cancelAnimationFrame(frame);text('play','播放')}
+function jump(n){pause();paint(n)}
+function paint(idx){
+ k=Math.min(r.poses.length-1,Math.max(0,Math.round(idx)));$('scrub').value=k;let p=r.poses[k];
+ $('trace').setAttribute('points',pts.slice(0,k+1).join(' '));$('bot').setAttribute('transform','translate('+pts[k]+') rotate('+(-p[2]*180/Math.PI)+')');
+ text('stamp',(k/5).toFixed(1)+' / '+((r.poses.length-1)/5).toFixed(1)+' s');text('velocity',p[3].toFixed(3)+' m/s');
+ let n=0;while(n+1<r.events.length&&r.events[n+1][0]<=k/5)n++;let e=r.events[n];text('activity',e[1]==='RUNNING'||e[1]==='ACCEPTED'?skill[e[4]]:names[e[1]]);text('reason',(k===r.poses.length-1&&why[r.reason])||why[e[2]]||names[e[1]]);
+ if(latest!==n){const list=$('events');if(latest>=0)list.children[latest].className='';const row=list.children[n];row.className='active';list.scrollTop=row.offsetTop-list.firstElementChild.offsetTop-55;latest=n}
+}
+function load(){
+ pause();latest=-1;s=data[+$('scene').value];
+ for(const o of $('mode').options)o.disabled=!s.runs[o.value];
+ if(!s.runs[$('mode').value])$('mode').value='v5';
+ const m=$('mode').value;r=s.runs[m];
+ text('title',s.id+'　'+s.name);text('desc',s.family+'　·　'+s.challenge+'　·　'+s.size.join(' × ')+' m');
+ text('status',r.complete?'已完成返程':(r.ok?'按预期停止':'未通过 · 复核'));$('status').className=r.complete?'':'warn';
+ const newSet=+$('scene').value>=30,group=newSet?data.slice(30):data.slice(0,30);
+ text('summary',(newSet?'新图':'原图')+'完成 '+group.filter(x=>x.runs[m].complete).length+' / '+group.length+'　符合预期 '+group.filter(x=>x.runs[m].ok).length+' / '+group.length);
+ text('done',r.count+' / '+r.actions);
+ [...$('group').children].forEach((el,i)=>el.className=data[i]===s?'active':(!data[i].runs[m]?.ok&&i<30?'warn':''));
+ const [w,h]=s.size,z=Math.min(596/w,398/h),ox=(650-w*z)/2,oy=(450+h*z)/2,X=x=>+(ox+x*z).toFixed(1),Y=y=>+(oy-y*z).toFixed(1);
+ const pos=([x,y])=>X(x)+','+Y(y);pts=r.poses.map(pos);
+ let svg='<rect width="650" height="450" rx="12" fill="#f4f8fa"/><rect x="'+ox+'" y="'+Y(h)+'" width="'+w*z+'" height="'+h*z+'" fill="white" stroke="#8095a2" stroke-width="2"/>';
+ for(let i=1;i<w;i++)svg+='<path d="M'+X(i)+' '+oy+'V'+Y(h)+'" stroke="#e2ebee"/>';
+ for(let i=1;i<h;i++)svg+='<path d="M'+ox+' '+Y(i)+'H'+X(w)+'" stroke="#e2ebee"/>';
+ for(let [x,y,u,v] of s.boxes)svg+='<rect x="'+X(x)+'" y="'+Y(v)+'" width="'+((u-x)*z)+'" height="'+((v-y)*z)+'" rx="2" fill="#415c6c"/>';
+ svg+='<polyline points="'+s.planned.map(pos).join(' ')+'" fill="none" stroke="#8299b1" stroke-width="3" stroke-dasharray="6,6"/><polyline id="trace" stroke-linecap="round" fill="none" stroke="#008579" stroke-width="4"/>';
+ [s.start,...s.points].forEach(([x,y],i)=>{svg+='<g transform="translate('+X(x)+','+Y(y)+')"><circle r="13" fill="'+(i?'#123a51':'#087c78')+'" stroke="white" stroke-width="2"/><text text-anchor="middle" y="5" fill="white" font-size="13">'+(i||'家')+'</text></g>'});
+ $('board').innerHTML=svg+'<g id="bot"><path d="M15 0L-9 -9L-5 0L-9 9Z" stroke="white" stroke-width="1.8" fill="#e65a1a"/></g>';
+ $('events').replaceChildren();
+ r.events.forEach(([t,st,reason,n,action])=>{let b=document.createElement('button');b.innerHTML='<time>'+t.toFixed(1)+'s</time>'+n+'　'+(why[reason]||names[st])+'　'+skill[action];b.onclick=()=>jump(t*5);$('events').append(b)});
+ $('lamps').replaceChildren();
+ for(let [t,id,c,im] of r.lamps){let b=document.createElement('button');b.className=c==='normal'?'':'alarm';b.innerHTML='<img alt="巡点面板" src="data:image/png;base64,'+im+'">'+id+' · '+({alarm:'告警',normal:'正常',unknown:'无法识别'}[c]);b.onclick=()=>jump(t*5);$('lamps').append(b)}
+ if(!r.lamps.length)text('lamps','未抵达点检位置');$('cross').disabled=r.trigger===null;
+ $('scrub').max=r.poses.length-1;paint(r.poses.length-1)
+}
+$('mode').onchange=$('scene').onchange=load;
+$('scrub').oninput=()=>jump($('scrub').value);$('cross').onclick=()=>jump(r.trigger/200);$('end').onclick=()=>jump(r.poses.length-1);
+$('play').onclick=()=>{if(playing){pause();return}if(k===r.poses.length-1)paint(0);playing=true;text('play','暂停');let last=performance.now();offset=k;
+ const tick=now=>{offset+=Math.min(200,now-last)*parseFloat($('speed').value)/200;last=now;if(Math.round(offset)!==k)paint(offset);
+ if(k===r.poses.length-1)pause();else if(playing)frame=requestAnimationFrame(tick)};frame=requestAnimationFrame(tick)};
+load()
+</script></html>

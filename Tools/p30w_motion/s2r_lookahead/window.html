@@ -1,0 +1,103 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; base-uri 'none';form-action 'none'">
+<title>P30W · 停车后的双摄证据</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#132e3e;background:#f1f4f4;font:15px/1.65 system-ui,sans-serif;font-variant-numeric:tabular-nums}main,header>div{max-width:1180px;margin:auto;padding:22px 34px}header{background:#113446;color:#f7fbfc}header>div{padding-block:29px}header p{margin:5px 0 12px;color:#cfdee5}strong,button,select{font-weight:650}small,.mute{font-size:13px;color:#516873}header small{color:#91e0cf;font-weight:700;letter-spacing:.11em}h1{margin:6px 0;font-size:clamp(22px,3vw,34px);line-height:1.4}h2{font-size:22px;margin:0 0 3px}h3{font-size:18px;margin:0}p{margin:5px 0 11px}a{color:#c5f5e9;text-underline-offset:4px}nav,.row{display:flex;flex-wrap:wrap;align-items:center;gap:9px}nav{gap:22px}section{padding:23px;background:white;border:1px solid #d6e0e1;border-radius:16px;margin-bottom:20px}b{font-weight:700}.spread{justify-content:space-between}.badge{color:#096554;background:#e1f4ef;border-radius:6px;padding:3px 9px;font-size:13px}
+button,select{font:inherit;background:#fff;border:1px solid #becfd0;border-radius:7px;min-height:38px;padding:5px 10px;color:#193746;cursor:pointer}button:hover,select:hover{border-color:#077468;background:#f0faf6}button:disabled{background:#eee;color:#66757b;opacity:.65;cursor:default}button[aria-pressed=true]{background:#113446;color:white;border-color:#113446}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #df9141;outline-offset:2px}
+.grid{display:grid;gap:8px}.ten{grid-template-columns:repeat(5,1fr);margin:13px 0 19px}.ten button{text-align:left;line-height:1.5;padding:9px 12px}.ten span{display:block;font-size:13px;opacity:.9}.ten b{font-size:14px}.ten button i{font-style:normal;display:inline-block;margin-right:6px;color:#278072}[aria-pressed=true] i{color:#89e1ce!important}
+.panel{padding:15px 18px;border:1px solid #dae3e5;background:#f7f9fa;border-radius:11px}.facts{grid-template-columns:repeat(4,1fr);gap:12px;margin:10px 0}.facts div{display:flex;flex-direction:column}.facts b{font-size:20px;line-height:1.4}.chart{display:grid;grid-template-columns:79px minmax(0,1fr);align-items:start;margin:10px 0}.axis{display:flex;justify-content:space-between;color:#516873;font-size:12px}.legend{display:grid;grid-template-rows:repeat(4,24px);font-size:13px;color:#345160;line-height:24px}canvas{width:100%;height:96px;cursor:crosshair;display:block}input{width:100%;margin:4px 0;accent-color:#075c56;cursor:pointer}.detail{border-top:1px solid #d8e1e2;margin:12px 0 0;padding-top:10px}.detail p{margin-bottom:0}.tint{background:#fff2db;color:#874313;padding:4px 9px;border-radius:5px}.quiet{background:#ddf2eb;color:#095f51}.note{font-size:13px;color:#50646d;margin:11px 0 0}summary{cursor:pointer;color:#06655a;font-weight:650}details{margin-top:12px}details p{font-size:14px}
+.modes{margin:16px 0}.matrix{grid-template-columns:repeat(12,1fr);gap:5px;margin:10px 0}.matrix button{font-size:13px;min-height:32px;padding:4px}.miss{background:#fbebd9;color:#843f0c;border-color:#d77f30}.matrix button[aria-pressed=true]{outline:2px solid #159080;outline-offset:1px}.matrix button.miss[aria-pressed=true]{background:#95440d;color:white;border-color:#95440d}.split{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:11px 0}.cam{padding:13px;background:#fff;border-radius:8px;border:1px solid #d5dfe0}.cam p{margin:3px 0}.cam .mute{display:block;margin:5px 0}footer{margin:6px 0 16px;color:#46616f;font-size:13px}#result{font-weight:700}.caution{color:#944106}.kicker{font-size:12px;font-weight:750;color:#087266;letter-spacing:.12em}
+@media(max-width:770px){main,header>div{padding:15px}.ten{grid-template-columns:repeat(2,1fr);gap:6px}.ten button{padding:6px 8px}.facts{grid-template-columns:1fr 1fr;gap:6px}.matrix{grid-template-columns:repeat(6,1fr)}.modes{gap:5px}.modes button{font-size:13px;padding:5px 8px}.split{grid-template-columns:1fr}section{padding:14px}.panel{padding:11px}.chart{grid-template-columns:63px minmax(0,1fr)}h2{font-size:19px}body{font-size:14px}nav{gap:13px}.ten span,.ten b{font-size:12px}.ten button i{margin-right:3px}.facts b{font-size:17px}.legend{font-size:12px}h3{font-size:16px}}
+</style></head><body>
+<header><div><small>P30W　/　双摄离线复盘</small>
+<h1>停稳后没有报警，前路就畅通吗？</h1>
+<p>还不能确认。四次长转后，只有最后一次出现合格静默片段。另一场标注图像在注入 9 像素水平模糊后，出现两次有风险却双路静默的情况。</p>
+<nav><a href="#wait">01　回看 10 次指令回零</a><a href="#blur">02　定位两次漏警</a></nav></div></header>
+<main><section id="wait">
+<div class="row spread"><div><div class="kicker">D 场 · P30W 实录</div><h2>每次回零后，双摄看到了什么？</h2></div><span class="badge">2 / 10 个窗口有候选</span></div>
+<p class="mute">选择一段查看逐对证据。卡片显示最长静默候选时长。指令回零后，只有满足静止判据、时标与图像质量合格、预警和完整结果都未报警的双摄样本才计入。</p>
+<div id="stops" class="grid ten"></div>
+<div class="panel">
+<div class="row spread"><h3 id="which"></h3><b id="span"></b></div>
+<div id="facts" class="grid facts"></div>
+<div class="chart"><div class="legend"><span>静止判据</span><span>时标有效</span><span>有警报</span><span>静默候选</span></div>
+<div><canvas id="trace" role="img" aria-label="以回零为起点的四行源时间轴"></canvas><div class="axis"><span>0 s</span><span id="end"></span></div>
+<input id="slider" aria-label="双摄帧对" type="range" min="0" value="0"></div></div>
+<div class="row"><button id="prev">上一对</button><button id="next">下一对</button><button id="jump">最长候选起点</button><button id="warn">下一次警报</button></div>
+<div class="detail" aria-live="polite"><div class="row spread"><b id="seq"></b><span class="tint" id="state"></span></div>
+<p id="signals"></p><p class="mute" id="measure"></p></div></div>
+<p class="note">有色代表该时刻条件成立，橙色为警报。点时间轴定位最近样本，拖动滑块按帧对查看。长段压缩时同一像素会叠加多对，精确判定以帧号为准。</p>
+<details><summary>静止判据、时标和连续段怎样计算？</summary><p>全场 5,301 对中，4,753 对完整落在回零后至下一次指令或场末的窗口。静止判据看过去 500 ms，命令为零、陀螺模长 ≤ 0.05 rad/s、四轮速度绝对值 ≤ 0.10 rad/s，并验证采样连续性。轮滑与绝对位移未知。时标需关联完整、双摄源偏差 ≤ 10 ms、离线结果图龄含换算余量 ≤ 230 ms。源时间不能代替真实曝光时刻。</p><p>相邻帧对要求序号连续且源间隔 ≤ 150 ms，时长取首末之差。2,409 对候选里 2,389 对来自开场后的长等待，20 对来自最后一次右转。长时间重复看同一盲区，不能证明整条路径净空。</p></details>
+</section>
+<section id="blur">
+<div class="kicker">C 场 · 真实标注画面的离线故障注入</div>
+<h2>同一对画面，报警为何会消失？</h2>
+<p>切换条件，比较同批结果。下方 48 对都至少有一侧标注为有风险。橙色标出两路完整结果同时静默的批次。</p>
+<div id="modes" class="row modes"></div>
+<div class="grid facts" id="scores"></div>
+<div class="row spread"><b id="misses"></b><button id="example">下一条双路静默</button></div>
+<div id="matrix" class="grid matrix"></div>
+<div class="panel"><div class="row spread"><h3 id="batch"></h3><span id="pairState" class="tint"></span></div>
+<div class="split" id="cams"></div><p id="result" aria-live="polite"></p><div class="row"><button id="a">反例 681</button><button id="b">反例 1276</button><button id="base">切回重置后原图</button></div></div>
+<p class="note">双路静默只表示两侧都没有报警，可能只有一侧有风险。未借用 D 场预警。单侧风险为原场景障碍或明确人员占道，另一侧报警可能掩盖本侧漏警。两场没有逐帧真值映射。</p>
+<details><summary>故障条件和样本限制</summary><p>模型固定为 V10，历史结果沿用连续推理，其余条件每批重置历史。双路同时处理，模糊是 9 或 33 像素水平盒式滤波，遮挡是中央全高灰条，变暗压至原亮度的 10%，旧画面回填保留时标、换入同侧早 20 帧的图像。故障注入时另看全图灰度均值和中央灰度标准差，故障回放未拿旧帧身份帮助判断。这里展示注入反例，不能推断 D 场发生了这些故障。</p><p>主标注 96 张，风险 82 张、明确畅通 14 张，没有两侧同时标明畅通的样本。重启补标 30 张只看障碍分类，17 张障碍阴性不能推出无人。旧场样本有选择偏差，未提供漏警概率或许可阈值。</p></details>
+</section><footer>P30W · 仅供离线诊断　/　页面只含统计与帧号，无原始影像和设备连接。确认可通行仍需同期、独立、覆盖整条路径的占用证据。</footer>
+</main><script>
+'use strict';
+const payload=@@DATA@@, $=id=>document.getElementById(id),put=(id,text)=>$(id).textContent=text;
+const {windows,pairs,modes,stats}=payload, nums=Object.keys(pairs).map(Number), pad=n=>String(n).padStart(2,'0');
+const sec=ms=>(ms/1000).toFixed(3)+' s',yn=b=>b?'有':'无';
+function button(place,text,fn){const b=document.createElement('button');b.textContent=text;b.onclick=fn;$(place).appendChild(b);return b}
+function active(place,index){Array.from($(place).children).forEach((b,j)=>b.setAttribute('aria-pressed',String(j===index)))}
+function facts(place,rows){$(place).innerHTML=rows.map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')}
+let w,i;
+windows.forEach((x,n)=>button('stops','',()=>choose(n)).innerHTML='<b><i>'+pad(n+1)+'</i>'+x.name+'</b><span>最长 '+sec(x.span)+'</span>');
+function choose(n){
+ w=windows[n];active('stops',n);put('which',pad(n+1)+'　'+w.name);put('span','最长候选 '+sec(w.span));
+ facts('facts',[['回零后样本',w.pairs+' 对'],['符合静止判据',w.quiet+' 对'],['静止中有警报',w.warnings+' 对'],['候选',w.count+' 对']]);
+ $('slider').max=w.data.length-1;put('end',sec(w.duration));$('jump').disabled=w.pos<0;
+ go(w.pos>=0?w.pos:Math.max(0,w.data.findIndex(r=>r[6]&1)))
+}
+function go(n){
+ i=n;const [seq,t,age,skew,g,v,f]=w.data[i];$('slider').value=i;$('prev').disabled=i===0;$('next').disabled=i===w.data.length-1;
+ $('warn').disabled=!w.data.some((r,k)=>k!==i&&r[6]&12);put('seq','双摄帧对 #'+seq+'　回零后 '+sec(t/1000));
+ put('state',f&128?'静默候选，净空未知':!(f&1)?'静止条件未满足':f&12?'静止中仍有警报':'时标未通过');
+ $('state').className=f&128?'tint quiet':'tint';
+ put('signals','预警 '+yn(f&8)+'　完整报警 '+yn(f&4)+'　video0 '+yn(f&32)+'　video2 '+yn(f&64)+'　人员风险 '+yn(f&16));
+ put('measure','图龄 '+(age/1000).toFixed(2)+' ms　双摄偏差 '+(skew/1000).toFixed(2)+' ms　陀螺峰值 '+(g/10000).toFixed(4)+' rad/s　轮速峰值 '+(v/10000).toFixed(4)+' rad/s');
+ paint()
+}
+function paint(){
+ const el=$('trace'),c=el.getContext('2d'),W=el.width=Math.max(1,Math.round(el.clientWidth*2));el.height=192;
+ const x=r=>Math.round(W*r[1]/(w.duration*1000)),size=Math.max(1,Math.min(20,.68*W/w.pairs));
+ [1,2,12,128].forEach((mask,k)=>{c.fillStyle='#e2e9eb';c.fillRect(0,48*k+7,W,34);c.fillStyle=['#637f93','#466da3','#c16322','#008272'][k];
+   for(const r of w.data)if(r[6]&mask)c.fillRect(x(r)-size/2,k*48+7,size,34)});
+ c.fillStyle='#102d3b';c.fillRect(Math.min(W-4,x(w.data[i])),0,4,192)
+}
+$('prev').onclick=()=>go(i-1);$('next').onclick=()=>go(i+1);$('slider').oninput=e=>go(Number(e.target.value));
+$('jump').onclick=()=>go(w.pos);$('warn').onclick=()=>{for(let j=1;j<w.pairs;j++){let k=(i+j)%w.pairs;if(w.data[k][6]&12)return go(k)}};
+$('trace').onclick=e=>{let t=w.duration*1000*e.offsetX/$('trace').clientWidth;go(w.data.reduce((k,r,j)=>Math.abs(r[1]-t)<Math.abs(w.data[k][1]-t)?j:k,0))};
+window.addEventListener('resize',paint);
+const labels=['原连续推理','重置后原图','模糊 9 px','模糊 33 px','遮挡 25%','遮挡 50%','亮度 10%','全黑','旧帧回填'];
+let mode=2,key=681;
+labels.forEach((s,j)=>button('modes',s,()=>change(j,key)));
+nums.forEach(k=>button('matrix',k,()=>change(mode,k)));
+function change(j,k){
+ mode=j;key=k;const a=stats[modes[j]],p=pairs[k],miss=a.miss.includes(k);
+ active('modes',j);active('matrix',nums.indexOf(k));put('batch','批 '+k+'　·　'+labels[j]);
+ facts('scores',[['单侧风险无报警',a.single+' / 82'],['明确畅通报警',a.false+' / 14'],['双侧同时静默',a.miss.length+' / 48'],['重启后障碍误报',a.restart+' / 17']]);
+ put('misses','加上灰度筛查后仍漏 '+a.held.length+' 对');$('example').disabled=!a.miss.length;
+ Array.from($('matrix').children).forEach((b,n)=>{const bad=a.miss.includes(nums[n]);b.className=bad?'miss':'';b.setAttribute('aria-label','批次 '+nums[n]+(bad?' 双路静默':' 存在报警'))});
+ put('pairState',miss?'双侧均静默':'至少一侧报警');$('pairState').className=miss?'tint':'badge';
+ $('cams').innerHTML=['video0','video2'].map(cam=>{
+ const [seg,no,risk,m]=p[cam],s=m[j],alarm=s&1;
+ return '<div class="cam"><b>'+cam+'　片段 '+seg+' · 帧 '+no+'</b><span class="mute">原场景标注　'+(risk?'有风险':'明确畅通')+'</span><p>重置后原图 '+yn(m[1]&1)+'报警　→　当前 <strong class="'+(risk&&!alarm?'caution':'')+'">'+yn(alarm)+'报警</strong></p><small>灰度筛查'+(s&2?'拦截':'通过')+'　·　障碍分类'+(s&4?'阳性':'阴性')+'</small></div>'
+ }).join('');
+ put('result',miss?(a.held.includes(k)?'风险仍在，双侧没有报警，灰度筛查也未拦截。':'两侧都没报警，但灰度筛查能拦住这对画面。'):
+ (Object.values(p).some(r=>r[2]&&!(r[3][j]&1))?'有风险的一侧未报警，另一侧报警才使这对画面被注意到。':'本批有报警。报警原因和在场风险仍需分别核对。'));
+ $('base').disabled=j===1
+}
+$('a').onclick=()=>change(2,681);$('b').onclick=()=>change(2,1276);$('base').onclick=()=>change(1,key);
+$('example').onclick=()=>{const m=stats[modes[mode]].miss;change(mode,m[(m.indexOf(key)+1)%m.length])};
+choose(9);change(2,681)
+</script></body></html>

@@ -1,0 +1,91 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>P30W · 受阻巡检复盘</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,"Noto Sans CJK SC",sans-serif;color:#172f38;background:#f3f6f6;font-variant-numeric:tabular-nums}
+header{background:#103443;color:#f4fafa;padding:22px max(4vw,calc(50vw - 590px))}h1{font-size:27px;margin:0 0 4px;letter-spacing:.03em}header span{font-size:14px;color:#aedcdb}
+main{width:min(1180px,92%);margin:20px auto}select,button{font:inherit;color:inherit;background:white;border:1px solid #c1cecf;border-radius:7px;padding:8px 12px;cursor:pointer;min-width:0}
+select{font-weight:600;max-width:100%}button[aria-pressed=true]{background:#006b65;color:white;border-color:#006b65}
+nav,.flex,.legend{display:flex;align-items:center;gap:8px;flex-wrap:wrap}nav{justify-content:space-between;margin-bottom:12px}section,aside{border:1px solid #d4dddd;background:white;border-radius:13px;padding:18px;min-width:0}
+article{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(340px,1fr);gap:15px}h2{font-size:18px;margin:0 0 8px}h3{font-size:15px;margin:15px 0 7px}
+svg{display:block;width:100%;height:clamp(250px,42vh,480px);background:#f7faf9;border-radius:8px}small,.sub,.legend,footer,p{font-size:13px;color:#4b646b}
+.legend{gap:16px;margin:11px 0}.legend i{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:5px}
+input{flex:1;min-width:55px;accent-color:#007f76}strong{color:#006b65}#at{min-width:65px;text-align:right}
+.choice{width:100%;display:grid;grid-template-columns:1.15fr 1fr auto;align-items:center;text-align:left;gap:6px;margin:4px 0;padding:10px;font-size:14px}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:12px; margin:16px 0}dt{font-size:13px;color:#536c71}dd{margin:0;font-weight:700;font-size:19px}
+#note{padding:10px 12px;border-left:3px solid #cb803a;background:#fff7eb;font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{text-align:right;padding:6px 4px;border-bottom:1px solid #e8eeef}td:first-child,th:first-child{text-align:left}th{font-weight:500;color:#5a7378}
+footer{margin:15px auto}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #df8d34}#title{overflow-wrap:anywhere}
+@media(max-width:850px){article{grid-template-columns:1fr}header{padding:18px 4%}h1{font-size:23px}nav{gap:12px}button{padding:6px 9px}main{margin-top:14px}.flex{gap:5px}section,aside{padding:13px}.legend{gap:10px}.choice{font-size:13px}select{width:100%}svg{max-height:340px}#seek button{font-size:12px}}
+</style>
+<header><h1>受阻巡检复盘</h1><span>P30W · MuJoCo 离线仿真　/　30 类场地　6 种工况　540 次任务</span></header>
+<main>
+<nav><select id="site" aria-label="场地"></select><div class="flex" id="modes"></div></nav>
+<article><section>
+<h2 id="title"></h2>
+<svg id="map" role="img" aria-label="机器人实际仿真轨迹与障碍地图"></svg>
+<div class="legend"><span><i style="background:#00776d"></i>已走路线</span><span><i style="background:#adc2c7"></i>后续轨迹</span><span><i style="background:#d46224"></i>新增阻断</span><span>H 出发点　1–3 站点</span></div>
+<div id="seek" class="flex"><button id="start">起点</button><input type="range" min="0" step="1" aria-label="轨迹采样时刻" id="time"><output id="at"></output><button id="end">终点</button></div>
+<p id="hint"></p>
+<h3>停稳回执和现场取证</h3>
+<table><thead><tr><th>动作</th><th>时间 s</th><th>偏差 mm</th><th>偏航 °</th></tr></thead><tbody id="receipts"></tbody></table>
+</section>
+<aside>
+<h2>同图同工况对照</h2><div id="arms"></div>
+<p>选择一行切换方案。三组处置符合预案的次数分别为 170、175、180，分母均为 180。拒绝出发、原地等待和提前返航单独计数。</p>
+<div id="note" aria-live="polite"></div><dl id="stats"></dl>
+<h3>如何解读</h3>
+<p>第一站在静止时连续读三帧模拟标牌，再用地图核对旧路线。若已封路，撤销旧单。新路线须再确认至少 2 秒净空。读不清就停止。</p>
+<p>延长观察组在导航回执前多等至少 0.6 秒，再确认连续三次停稳。未放宽到位精度。30 个正常任务全部完成，24 个临时封路任务完成绕行并回到起点。</p>
+</aside></article>
+<footer>图上按 0.5 秒取样，另保留回执点。净距按完整 20 毫秒序列的矩形机身插值计算。轨迹使用仿真定位和预置地图。实机、动态人员、网络与在线模型未经本次验证。</footer></main>
+<script>
+const [maps,data]=__INPUT__
+const el=id=>document.getElementById(id)
+let site='W132',mode='detour',arm='wait',line
+const names={normal:'通行',detour:'临时封路',blocked:'站点封闭',isolated:'返程被隔断',occluded:'标牌遮挡',reject:'出发前阻断'}
+const methods={baseline:'原控制器',policy:'到位策略',wait:'延长观察'}
+const status={complete:'三站返航',returned:'提前返航',stopped:'原地停留',refused:'未发车',unconfirmed:'未读清停车',off_target:'到位超差',review:'拒发下一段'}
+const at=(a=arm)=>data[[site,mode,a].join('-')]
+for(let k of Object.keys(maps))el('site').add(new Option(k+'　'+maps[k].info.family,k))
+el('site').value=site
+el('site').onchange=e=>{site=e.target.value;update()}
+function add(host,key,label,fn,cls=''){
+ const b=document.createElement('button');b.textContent=label;b.dataset.key=key;b.className=cls;b.onclick=fn;el(host).append(b)
+}
+for(let [k,v] of Object.entries(names))add('modes',k,v,()=>{mode=k;update()})
+for(let [k,v] of Object.entries(methods))add('arms',k,v,()=>{arm=k;update()},'choice')
+function update(){
+ for(const b of el('modes').children)b.setAttribute('aria-pressed',b.dataset.key===mode)
+ for(const b of el('arms').children){
+  let k=b.dataset.key,r=at(k);b.setAttribute('aria-pressed',k===arm)
+  b.innerHTML='<b>'+methods[k]+'</b><span>'+status[r.outcome]+'</span><span>'+(+r.seconds).toFixed(1)+' s</span>'
+ }
+ const r=at();el('title').textContent=site+'　'+r.label
+ const order=r.order?'站点顺序 '+r.order.replaceAll('-',' → '):'未签收站点'
+ el('note').textContent=(r.matched==='1'?'符合预案':'未达预案')+' · '+status[r.outcome]+'。'+order+'。'+({review:'签收后复查速度超限，拒绝继续发单。',off_target:'到位偏航超过 5°，已中止。',unconfirmed:'三帧未确认标牌，旧路线已取消。',stopped:'没有可用返程路线。',returned:'未完成其余站点。'}[r.outcome]||'')
+ el('stats').innerHTML=[['累计行程',(+r.meters).toFixed(2)+' m'],['净距下界',(+r.lower_m).toFixed(3)+' m'],['签收站点',r.visits+' / 3'],['动作回执',r.accepted+' / '+r.grants],['最大位置差',r.peak_mm?(+r.peak_mm).toFixed(1)+' mm':'—'],['最大偏航差',r.peak_deg?(+r.peak_deg).toFixed(2)+'°':'—']].map(([a,b])=>'<div><dt>'+a+'</dt><dd>'+b+'</dd></div>').join('')
+ el('receipts').innerHTML=r.receipts.filter(t=>t[1]!=='navigate'||!t[5]).map(([t,s,n,d,h,ok])=>'<tr><td>'+(!ok?'未签收':s==='inspect'?'点检 '+n:'返航')+'</td><td>'+(t/1000).toFixed(1)+'</td><td>'+d.toFixed(1)+'</td><td>'+h.toFixed(2)+'</td></tr>').join('')||'<tr><td colspan="4">无点检或返航回执</td></tr>'
+ el('time').max=r.track.length-1;el('time').value=el('time').max;draw()
+}
+function draw(){
+ const r=at(),idx=+el('time').value,[t,x,y,h]=r.track[idx],scene=maps[site].scene,[w,d]=scene.size
+ let svg=el('map');svg.setAttribute('viewBox',[-.45,-.45,w+.9,d+.9].join(' '))
+ el('at').textContent=(t/1000).toFixed(1)+' s'
+ const box=([x,y,a,b],col)=>'<rect x="'+x+'" y="'+(d-b)+'" width="'+(a-x)+'" height="'+(b-y)+'" fill="'+col+'"/>'
+ let s='<rect width="'+w+'" height="'+d+'" stroke="#6a8990" stroke-width=".045" fill="white"/>'
+ for(let i=1;i<w;i++)s+='<path d="M'+i+' 0V'+d+'" stroke="#ebf0ef" stroke-width=".018"/>'
+ for(let i=1;i<d;i++)s+='<path d="M0 '+i+'H'+w+'" stroke="#ebf0ef" stroke-width=".018"/>'
+ for(let b of scene.boxes)s+=box(b,'#738c96')
+ const active=mode==='reject'||(+r.mark_ms>=0&&t>=+r.mark_ms)
+ if(active)for(let b of maps[site].plans[mode]?.extra||[])s+=box(b,'#d46224')+'<circle cx="'+((b[0]+b[2])/2)+'" cy="'+(d-(b[1]+b[3])/2)+'" r=".27" fill="none" stroke="#d46224" stroke-width=".07"/>'
+ const line=(a,col)=>'<polyline fill="none" stroke="'+col+'" stroke-width=".077" stroke-linejoin="round" points="'+a.map(p=>p[1]+','+(d-p[2])).join(' ')+'"/>'
+ s+=line(r.track,'#b0c9ce')+line(r.track.slice(0,idx+1),'#00776d')
+ s+='<g transform="translate('+x+' '+(d-y)+') rotate('+(-h*180/Math.PI)+')"><rect x="-.497" y="-.308" width=".994" height=".616" fill="#00675e" rx=".06"/><path d="M.38 0 L.03 -.19 L.03 .19Z" fill="white"/></g>'
+ ;[scene.start,...scene.points].forEach(([a,b],i)=>{const X=a-.31,Y=d-b-.38
+ s+='<circle cx="'+X+'" cy="'+Y+'" r=".282" fill="#123847"/><text x="'+X+'" y="'+(Y+.113)+'" text-anchor="middle" fill="white" font-weight="bold" font-size=".327">'+(i||'H')+'</text>'})
+ svg.innerHTML=s
+ el('hint').textContent=mode==='reject'?'出发前已知路线中断。':!active?'尚未到达首站读牌时刻。':'首站 '+(+r.mark_ms/1000).toFixed(1)+' s 开始读牌。'+(t<+r.mark_ms+600?'等待复核。':({open:'通行',closed:'封路',hold:'读数不确定'}[r.sign]||'无读数')+'。')
+}
+el('start').onclick=()=>{el('time').value=0;draw()};el('end').onclick=()=>{el('time').value=el('time').max;draw()}
+el('time').oninput=draw;update()
+</script></html>

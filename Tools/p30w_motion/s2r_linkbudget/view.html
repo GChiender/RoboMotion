@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>P30W 巡检 · 双摄时限</title>
+<style>
+*{box-sizing:border-box}body{background:#f0f3f4;color:#1a303d;font:16px/1.55 system-ui,sans-serif;margin:0;font-variant-numeric:tabular-nums}
+main{max-width:1100px;margin:auto;padding:28px 18px}section{padding:22px 26px;background:white;border-radius:14px;margin-bottom:18px}
+header,.split,.stats{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}header{font-weight:650;color:#175d63;font-size:14px;letter-spacing:1px}
+h1{font-size:clamp(24px,4vw,34px);margin:18px 0 6px}h2{font-size:19px;margin:0}p{color:#496172;margin:6px 0 16px}
+select,button{border:1px solid #afc2cc;border-radius:6px;background:#fff;font:inherit;color:inherit;cursor:pointer;padding:6px 11px;max-width:100%}
+input{accent-color:#13776f;width:100%}button:hover{background:#e7f3f1}button,select{font-size:15px}small,.stats span{font-size:14px;color:#5a6e79}
+.chart{border-left:1px solid #8fa2ad;margin:12px 10px 28px 2px;position:relative;display:grid;gap:10px;padding:30px 0 4px;background:repeating-linear-gradient(90deg,#e8eef1 0,#e8eef1 1px,transparent 1px,transparent 20%)}
+.bar{height:25px;background:#14786e;border-radius:0 4px 4px 0}#old{width:80%;background:#ac4a2b}
+#vline{position:absolute;left:56%;top:0;bottom:-4px;border-left:2px dashed #af4d2c}#vline b{position:absolute;left:-62px;width:124px;text-align:center;background:white;color:#92320d;font-size:14px}
+.axis{position:absolute;left:0;right:0;bottom:-22px;display:flex;justify-content:space-between;font-size:12px;color:#667c86}
+.stats{margin:15px 0}.stats div{min-width:20%}.stats span{display:block}.stats strong{font-size:25px}.bad{color:#a34020}.ok{color:#15736b}
+.readout{border-top:1px solid #dfebee;padding-top:14px;margin-top:16px}
+#scope{color:#754019;background:#fcf3e7;border-radius:8px;padding:10px 14px;font-size:15px}
+@media(max-width:600px){section{padding:17px 14px}main{padding:18px 10px}select{width:100%}.stats div{min-width:43%}.stats strong{font-size:20px}#site{width:92px}small{font-size:13px}}
+</style>
+<main><header><span>P30W-C0-HW0D3　/　SR9</span><span>离线 · 开发数据</span></header>
+<h1>两路画面能赶上下一个控制周期吗？</h1>
+<p>首对画面的控制时刻与后续 5,293 次交接分别计分。每次判定须同时拿到前摄与后摄结果。</p>
+<section><div class="split"><h2>开场与连续交接</h2>
+<select id="mode" aria-label="双摄链路条件">
+<option value="native">D 场历史时延</option>
+<option value="instant">假设主机瞬时完成</option>
+<option value="onlyDQ">仅改出队为 45 ms</option>
+<option value="onlyLink">仅改传输为 20 ms</option>
+<option value="onlyHost">仅改处理为 50 ms</option>
+<option value="dqLink">改出队和传输</option>
+<option value="dqHost">改出队和处理</option>
+<option value="linkHost">改传输和处理</option>
+<option value="prior20">旧假设 · 前摄起 20 ms 收齐</option>
+<option value="proposal">目标 · 45 + 20 + 50 ms</option></select></div>
+<div class="split" style="margin-top:14px"><small>首对可用时刻 · 砖红为历史，青绿为所选条件</small><button id="compare">查看目标预算</button></div>
+<div class="chart"><div id="old" class="bar"></div><div id="new" class="bar"></div><div id="vline"><b>140 ms 交接点</b></div>
+<div class="axis"><span>0</span><span>50</span><span>100</span><span>150</span><span>200</span><span>250 ms</span></div></div>
+<div class="stats" aria-live="polite"><div><span>首对可用</span><strong id="ready"></strong></div>
+<div><span>原相位首次超时</span><strong id="first"></strong></div><div><span>全程可用相位占比</span><strong id="share"></strong></div>
+<div><span>全相位最小余量</span><strong id="margin"></strong></div></div>
+<div class="readout"><div class="split"><label for="phase">平移后续图像时钟 <b id="offset"></b></label><strong id="fail"></strong></div>
+<input type="range" id="phase" min="0" max="19999" step="1" value="0">
+<small>滑块每步 1 微秒。占比由整个 20 ms 周期逐纳秒等效计算，不计预热。超时后仍评估其余时刻以排查原因，实际队列在首次异常即停止。</small></div></section>
+<section><div class="split"><h2>在 32 个仿真环境中复核交接点</h2><select id="site" aria-label="仿真环境"></select></div>
+<p id="meta"></p><div class="stats"><div><span>正常取证</span><strong id="visits"></strong></div><div><span>返航位置偏差</span><strong id="home"></strong></div><div><span>超时前平面速度</span><strong id="speed"></strong></div><div><span>超时前角速度</span><strong id="yaw"></strong></div></div>
+<p id="stop"></p><div id="scope">本区固定用 45 + 20 + 50 ms 的目标预算。模拟第 357 对判定迟于最后可用控制拍 1 ns，检查队列是否停止。该扰动用于验证整数时钟边界，不能代表实机计时精度或停车距离。</div></section>
+<footer><small>历史画面时钟取自 D 场。单前摄 30 Hz 另有记录，双摄高频与 50 ms 终判仍待验证。模拟识别使用合成画面，未调用在线模型。</small></footer></main>
+<script>
+const {scores,cuts,rooms}=%%PAYLOAD%%,$=s=>document.getElementById(s)
+function val(id,t,bad){const el=$(id);el.textContent=t;el.className=bad?'bad':'ok'}
+function update(){
+ const key=$('mode').value,r=scores[key],shift=Number($('phase').value)*1000
+ const n=cuts[key].find(([a,b])=>a<=shift&&shift<b)[2]
+ $('new').style.width=r.open_tick/2500000+'%'
+ val('ready',r.open_tick/1e6+' ms',r.open_tick>140000000)
+ val('first',r.first_timeout?(r.first_timeout/1e9).toFixed(3)+' s':'未超时',!!r.first_timeout)
+ val('share',(r.clean_ns/2e5).toFixed(2)+'%',r.clean_ns<2e7)
+ val('margin',(r.min_slack/1e6).toFixed(3)+' ms',r.min_slack<0)
+ $('offset').textContent=(shift/1e6).toFixed(3)+' ms'
+ val('fail',n+' / 5293 次超时',n>0)
+}
+function site(){
+ const k=$('site').value,[mode,v,mm,deg,checks,d,a,zero,s,y]=rooms[k]
+ const held=['V701','V707','V719','V721'].includes(k)
+ $('meta').textContent=(mode==='hybrid'?'混合架构':'GPTAgent')+' · 脚本提案 · '+(held?'仅作物理对照':'可离线排单')+' · 正常检查 '+checks+' 对画面'
+ $('visits').textContent=v+' / 3';$('home').textContent=mm.toFixed(2)+' mm'
+ $('speed').textContent=s.toFixed(3)+' m/s';$('yaw').textContent=y.toFixed(3)+' rad/s'
+ $('stop').textContent='异常组在 35.260 秒进入复核，速度指令在 '+zero+' ms 后归零。随后记录的最大平面偏移为 '+d.toFixed(2)+' mm，最大航向变化为 '+a.toFixed(2)+'°。'
+}
+for(const k of Object.keys(rooms).sort())$('site').add(new Option(k,k))
+$('site').value='V702';$('site').onchange=site
+$('mode').onchange=update;$('phase').oninput=update;$('compare').onclick=()=>{$('mode').value='proposal';update()};update();site()
+</script></html>

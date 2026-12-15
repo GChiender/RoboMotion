@@ -1,0 +1,71 @@
+<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>P30W · 巡检与坡面复验</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f6f2;color:#152e34;font:15px/1.6 "Noto Sans CJK SC",sans-serif}
+main{max-width:1110px;padding:38px 28px;margin:auto}
+header,section{border-bottom:1px solid #bccbc7;padding:0 0 22px;margin-bottom:24px}
+small,label,footer{color:#536765}h1{font-size:31px;margin:6px 0 4px}h2{font-size:20px;margin:0}
+strong,.mono{font-variant-numeric:tabular-nums}p{margin:7px 0 12px}select,button{font:inherit;border-radius:6px;padding:6px 9px;border:1px solid #9fb2ae;background:white;color:inherit}button{cursor:pointer}
+.kpi,.head,.keys{display:flex;gap:20px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.kpi{padding-top:8px}.kpi>div{border-left:3px solid #187870;padding-left:14px;flex:1}
+.kpi b{font-size:29px;display:block;line-height:1.2}.kpi small{white-space:nowrap}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:38px}
+svg{width:100%;display:block}text{font:14px sans-serif;fill:#4a6062}#surface{max-width:100%}
+.keys{gap:6px;font-size:13px}.keys span{font-weight:bold}#scrub{width:100%;accent-color:#0a756a;margin:12px 0}
+#map{display:grid;grid-template-columns:repeat(12,1fr);gap:5px;margin:10px 0}
+#map button{font:14px monospace;padding:9px 1px;background:#d8ebe1;border:0}
+#map .warn{background:#f7dbac;color:#824410}#map .bad{background:#ffd4c7;color:#913718}
+#map [aria-pressed=true]{outline:2px solid #163747;outline-offset:1px}
+#state{font-weight:600;margin-top:14px}#note{color:#465f60;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;margin:7px 0;font-size:14px}th,td{text-align:right;padding:6px 3px;border-bottom:1px solid #d5dcd6}td:first-child,th:first-child{text-align:left}tr:last-child td{font-weight:bold}
+@media(max-width:760px){main{padding:18px 15px}.split{grid-template-columns:1fr;gap:18px}.kpi{display:grid;grid-template-columns:1fr 1fr}.kpi b{font-size:23px}#map{grid-template-columns:repeat(6,1fr)}h1{font-size:24px}.keys{justify-content:start}.head{gap:8px}}
+</style><main>
+<header><small>P30W-C0-HW0D3　/　离线 MuJoCo　/　2026.12.12</small>
+<h1>巡检与坡面复验</h1>
+<p>实录双摄的交付仍有空档。全图仿真使用合成目标，假设两侧收齐耗时 30 ms，后处理缩短 20%。</p>
+<div class="kpi"><div><b>0 / 5,300</b><small>实录可连续覆盖的间隔</small></div><div><b>118 / 120</b><small>目标时序下完成返航</small></div><div><b>117 / 120</b><small>返航且子步复核通过</small></div><div><b>32 / 40</b><small>新布局与地面通过数</small></div></div></header>
+<section><div class="head"><h2>01　静立后，机身离原位多远</h2>
+<label>地面 <select id="surface"><option value="DW">−2.25° 跨带</option><option value="SDW">−2.25° 提前压带</option><option value="D">−1.25°</option><option value="U">+1.25°</option><option value="F">平地</option></select></label>
+<label>动力学 <select id="model"><option value="sr9">SR9</option><option value="fit1">fit1</option></select></label></div>
+<div class="split"><div><svg id="plot" viewBox="0 0 484 218" role="img" aria-label="三种静立方式的水平偏移，单位毫米"></svg>
+<div class="keys" id="keys"></div><input type="range" id="scrub" min="0" max="300" value="300" aria-label="查看时刻"><small id="clock"></small></div>
+<div><table><thead><tr><th>静立方式</th><th>最大偏移</th><th>末 10 秒漂移</th></tr></thead><tbody id="hold"></tbody></table>
+<p>速度低于判据时，位置仍会随时间改变。图中每 100 ms 取一点，表中峰值按 0.5 ms 子步计算。</p>
+<small>同一张 P81 地图，均保持零机体速度请求。位置参考仅在隔离仿真中测试，未用于真机或任务放行。</small></div></div></section>
+<section><div class="head"><h2>02　检查 60 张平地地图</h2><label>动力学 <select id="plant"><option value="fit1">fit1</option><option value="sr9">SR9</option></select></label></div>
+<small>选择编号查看回执与峰值。浅绿色通过，橙色有超限，珊瑚色为时序用尽。未计入补跑。</small>
+<div id="map"></div><div id="state"></div><div id="note"></div></section>
+<section class="split"><div><h2>03　图像时效</h2><table><thead><tr><th>图像收齐 / 后处理</th><th>全相位衔接</th><th>图龄 P95</th></tr></thead><tbody id="times"></tbody></table>
+<small>单位 ms。5,300 个间隔，仅首行使用原时序。假设档位按原采集标时重排。时效合格仍需排除告警与遥测失效。</small></div>
+<div><h2>04　四张新布局的地面对照</h2><table><thead><tr><th>地面</th><th>SR9</th><th>fit1</th><th>通过</th></tr></thead><tbody id="new"></tbody></table>
+<small>本组沿用 50 Hz 合成视觉，显示额外三轴判据。下坡暴露出两个问题，启动时仍在移动，到位后航向余量不足。</small></div></section>
+<footer>仅离线试验。交付与实录对照依据本台 D 场录像，未新增独立实测或在线 GPT 调度。</footer></main>
+<script>
+const data=__SOURCE__, el=id=>document.getElementById(id), cols=['#c35b24','#4354a5','#00766a'],names=['原厂静立','增加阻尼','固定位置']
+function draw(){
+const rows=data.grades.filter(r=>r.surface===el('surface').value&&r.model===el('model').value)
+const idx=+el('scrub').value, ymax=Math.ceil(Math.max(...rows.map(r=>+r.peak_mm))/4)*4,x=i=>46+425*i/300,y=v=>183-164*v/ymax
+let svg=''
+for(let j=0;j<=4;j++){let v=j*ymax/4;svg+='<path stroke="#d0dad5" d="M46 '+y(v)+'H471"/><text x="38" y="'+(y(v)+4)+'" text-anchor="end">'+v+'</text>'}
+for(let j=0;j<=300;j+=50)svg+='<text x="'+x(j)+'" y="207" text-anchor="middle">'+j/10+'</text>'
+rows.forEach((r,k)=>svg+='<polyline fill="none" stroke-width="2.6" stroke="'+cols[k]+'" points="'+r.d.map((v,i)=>x(i)+','+y(v)).join(' ')+'"/>')
+svg+='<path stroke="#233f45" stroke-dasharray="3 3" d="M'+x(idx)+' 17V183"/>'
+rows.forEach((r,k)=>svg+='<circle fill="'+cols[k]+'" r="4" cx="'+x(idx)+'" cy="'+y(r.d[idx])+'"/>')
+el('plot').innerHTML=svg
+el('clock').textContent='查看第 '+(idx/10).toFixed(1)+' 秒　·　纵轴为偏移毫米，横轴为时间秒'
+el('keys').innerHTML=rows.map((r,k)=>'<span style="color:'+cols[k]+'">'+names[k]+' '+r.d[idx].toFixed(2)+'</span>').join('')
+el('hold').innerHTML=rows.map((r,k)=>'<tr><td>'+names[k]+'</td><td>'+(+r.peak_mm).toFixed(2)+' mm</td><td>'+(+r.last10_mm).toFixed(2)+' mm</td></tr>').join('')}
+let active='P71'
+function select(id){
+active=id;const model=el('plant').value, rows=data.routes.filter(r=>r.model===model)
+el('map').replaceChildren()
+for(const r of rows){let b=document.createElement('button');b.textContent=r.site;b.className=r.complete==='0'?'bad':r.peak>.05?'warn':'';b.setAttribute('aria-pressed',r.site===id);b.onclick=()=>select(r.site);el('map').append(b)}
+const r=rows.find(r=>r.site===id)
+el('state').textContent=id+'　'+model+'　'+(r.complete==='0'?'时延序列用尽，挂起复核':r.peak>.05?'已返航，第 12 步三轴角速度超限':'返航并通过子步复核')
+el('note').textContent=r.steps+' 个动作回执　·　'+r.checks+' 站　·　'+(+r.last_ms/1000).toFixed(1)+' s　·　三轴峰值 '+r.peak.toFixed(6)+' rad/s　·　途中首次暂停最大偏移 '+(+r.stop_mm).toFixed(2)+' mm'}
+el('times').innerHTML=data.budgets.map(r=>'<tr><td>'+(r.profile==='native'?'原测时':r.host_ms+' ms / '+r.service_percent+'%')+'</td><td>'+r.every_phase+'</td><td>'+(+r.p95_ms).toFixed(1)+'</td></tr>').join('')
+el('new').innerHTML=['F','W','U','D','DW'].map((s,i)=>{let rows=data.ground.filter(r=>r.rule==='xyz'&&r.surface===s&&r.pass_checks==='1'),q=rows.filter(r=>r.model==='sr9').length;return '<tr><td>'+['平地','平地跨带','+1.25°','−1.25°','−2.25° 跨带'][i]+'</td><td>'+q+'/4</td><td>'+(rows.length-q)+'/4</td><td>'+rows.length+'/8</td></tr>'}).join('')
+el('plant').onchange=()=>select(active)
+el('surface').onchange=el('model').onchange=el('scrub').oninput=draw
+draw();select(active)
+</script></html>

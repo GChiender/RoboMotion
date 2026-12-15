@@ -1,0 +1,126 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>P30W · 巡检排班与双摄交接</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#ecf1f5;color:#142e42;font:16px/1.6 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1140px;padding:28px 24px;margin:auto}section,article{background:white;padding:22px 26px;border-radius:12px;box-shadow:0 2px 7px #2843610e}header,.line,nav{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}h1{margin:4px 0 22px;font-size:clamp(24px,3vw,34px)}h2{margin:0;font-size:19px}small,p,header{color:#465e72}p{margin:6px 0}small{font-size:14px}header{font-size:13px;font-weight:600;letter-spacing:.08em}nav{display:grid;grid-template-columns:repeat(2,1fr);margin-bottom:16px}button,select{border:1px solid #c5d2de;background:white;font:inherit;color:inherit;border-radius:9px;padding:8px;max-width:100%;min-width:0}button{padding:14px 17px;text-align:left;cursor:pointer}button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #137a7c;border-color:#137a7c;background:#f6fffd}strong{display:block;font-size:21px}#pane{display:grid;grid-template-columns:1.7fr 1fr;gap:24px;align-items:center}svg{width:100%;display:block;margin-top:14px}input{width:100%;accent-color:#067671;cursor:pointer}aside{border-left:1px solid #ccd7df;padding-left:22px}#state{font-size:23px;margin:8px 0;font-weight:700}.ok{color:#006d61}.hold{color:#a04705}hr{border:none;border-top:1px solid #e4e9ed;margin:16px 0}article{margin-top:16px}article p{font-size:15px}output{font-family:monospace;font-weight:700}footer{margin-top:16px}label{font-size:14px;font-weight:bold}#bars{height:60px;width:100%;display:block;margin-top:9px}#lane{min-width:124px}
+@media(max-width:790px){#pane{display:block}aside{border:0;padding:8px 0}main{padding:15px 10px}section,article{padding:15px}nav{gap:6px}button{font-size:13px;padding:9px 7px}button small{font-size:11px}strong{font-size:17px}h1{margin-bottom:14px}.line{gap:7px}}
+#slots{display:flex;gap:6px;flex-wrap:wrap}#slots button{padding:4px 9px;font-size:14px}
+#clock{background:#152f43;color:#fff;padding:13px 18px;margin:0 0 15px;border-radius:10px}
+#signals{height:130px;width:100%}#spots{display:flex;gap:4px;flex-wrap:wrap}svg{max-height:375px}output{font-family:inherit}
+</style>
+<main>
+<header><span>P30W-C0-HW0D3　/　MUJOCO</span><span>离线试验　·　32 张地图</span></header>
+<h1>巡检排班与双摄交接</h1>
+<div id="clock"></div>
+<section style="margin-bottom:16px">
+<div class="line"><h2>给 Agent 分配模拟时间</h2><label for="minutes"><output id="budget"></output></label></div>
+<input type="range" min="1" max="300" value="60" id="minutes" aria-label="模拟分钟数">
+<p id="selected"></p><div id="slots"></div><small>点击图号查看路线。按上版耗时预留 10% 后逐单向上取整到分钟。优先覆盖不同类型，不计跨图交通。这里只预排，不执行。</small>
+</section>
+<nav id="tabs"></nav><button type="button" id="compare" style="margin-bottom:12px;padding:6px 11px">定位 V724，切换采样方式查看后摄锁定差异</button>
+<section>
+<div class="line"><h2 id="name"></h2><select aria-label="巡检地图" id="site"></select></div>
+<div id="pane"><div>
+<svg id="map" role="img" aria-label="本次模拟机身轨迹与三个巡检点"></svg>
+<div class="line"><label for="time">拖动查看行进位置</label><output id="now"></output></div><input type="range" min="0" step="20" id="time">
+<small>青线为已走路线，虚线为此回合的后续轨迹。橙点标出中止位置。轨迹按 0.5 秒取样。</small>
+</div><aside><small id="mode"></small><div id="state"></div><p id="visits"></p><p id="outcome"></p><hr><h2>模拟相机</h2><p id="conditions"></p><small>各图独立重启。两条 Agent 路径使用脚本提案。28 张图可预排，自动派单仍须通过整段计时和本图验收。</small></aside></div>
+</section>
+<article><div class="line"><h2>整段实拍推理的时间余量</h2><output id="when"></output></div>
+<p>前后双摄推理用一张显卡。按模拟到达间隔连续处理 8,074 对实拍，含重复片段。青色柱为该区间最小余量，橙色柱为超期。两处历史尖峰来自相同的 D 场传输样本。选中相邻帧比较等待时间。</p>
+<div class="line"><select id="tape" aria-label="推理计时"><option value="new">本轮 · 等待特征计算</option><option value="old">上轮 · 直接交错</option></select><div id="spots"></div></div>
+<canvas id="signals" width="1600" height="220"></canvas>
+<input aria-label="交接序号" id="cursor" type="range" min="0" max="8073" value="0">
+<p id="reading"></p><small id="phase"></small></article>
+<article><div class="line"><h2>共同回零后的余转</h2><select aria-label="实机转向片段" id="motion"></select></div>
+<p>以转向为正。深灰为实机 IMU，橙色为回零附近初始化，青色为所选提前量。仿真只重播实机 MIT，未修改 SR9 参数。</p>
+<label>初态提前量　<select id="lead"></select></label><svg id="turn" role="img" aria-label="余转角度和仿真比较" viewBox="0 0 640 190"></svg>
+<p id="result"></p><small>以回零后的首个 IMU 包为起点，观察约 400 毫秒。低速 C14、C15、C17、C18 的原任务均已中止。全部为历史诊断。</small></article>
+<footer><small>两组地图均按本轮相同的 8,074 对实测耗时推进。图像和识别在仿真中生成，实拍只提供计时。B 场前摄时标、合成后摄和 D 场传输估计混用，尚无真实双路高频实测。没有接入设备。</small></footer>
+</main>
+<script>
+const data=%%DATA%%;
+const $=id=>document.getElementById(id);
+const text=(id,v)=>$(id).textContent=v;
+const titles={area:'每像素 4 个采样点',point:'每像素 1 个采样点'};
+const details={area:'对四条子射线求均值后取整。两摄的检测与画面健康检查读同一份 RGB。',point:'对每个像素中心采样，静止时微小姿态变化可能被取整掩盖。'};
+let group='area';
+for(const [k,title] of Object.entries(titles)){
+ const b=document.createElement('button');b.id=k;const n=Object.values(data.sites).reduce((a,m)=>a+m.runs[k].qualified,0);
+ b.innerHTML=title+'<strong>'+n+' / 32</strong><small>通过巡检与返航</small>';b.onclick=()=>{group=k;change()};$('tabs').append(b)}
+for(const id of Object.keys(data.sites))$('site').add(new Option(id,id));
+$('compare').onclick=()=>{$('site').value='V724';group='point';change()};
+$('site').value='V702';$('site').onchange=change;$('time').oninput=paint;
+function change(){
+ const key=$('site').value,{geom,runs}=data.sites[key],v=runs[group];
+ for(const tag of Object.keys(titles))$(tag).setAttribute('aria-pressed',tag===group);
+ text('name',geom.label);text('conditions',details[group]);
+ text('mode',(v.mode==='gpt'?'GPTAgent':'混合架构')+'   /   '+(['V701','V707','V719','V721'].includes(key)?'仅物理对照':'可离线派单'));
+ text('state',v.qualified?'完成并返航':v.fault!==null?(v.reason==='image_deadline'?'图像超期，转复核':'画面异常，转复核'):'未通过验收');
+ $('state').className=v.qualified?'ok':'hold';
+ text('visits','确认 '+v.acks.length+' 站　仅拍照 '+v.pending+' 站　未拍 '+(3-v.acks.length-v.pending)+' 站');
+ text('outcome',v.fault!==null?'触发于 '+(v.fault/1000).toFixed(2)+' 秒':'归位误差 '+v.home+' 毫米');
+ $('time').max=v.end;$('time').value=v.end;paint();plot()
+}
+function paint(){
+ const {geom,runs}=data.sites[$('site').value],v=runs[group],ms=+$('time').value;
+ text('now',(ms/1000).toFixed(2)+' / '+(v.end/1000).toFixed(2)+' s');
+ let [w,h]=geom.size;
+ $('map').setAttribute('viewBox','-0.2 -0.2 '+(w+.4)+' '+(h+.4));
+ let p='<defs><pattern id="mesh" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M1 0H0V1" fill="none" stroke="#d8e5ea" stroke-width=".035"/></pattern></defs><rect width="'+w+'" height="'+h+'" fill="#f5f9fa" stroke="#a3b6c5" stroke-width=".06"/><rect width="'+w+'" height="'+h+'" fill="url(#mesh)"/>';
+ for(const [x,y,b,c] of geom.boxes)p+='<rect x="'+x+'" y="'+(h-c)+'" width="'+(b-x)+'" height="'+(c-y)+'" fill="#7c94a8" rx=".06"/>';
+ const xy=([x,y])=>x+','+(h-y);const line=(r,c,b)=>'<polyline points="'+r.map(xy).join(' ')+'" fill="none" stroke="'+c+'" stroke-linejoin="round" stroke-width=".116" '+b+'/>';
+ const i=ms==v.end?v.route.length-1:Math.floor(ms/500),point=v.route[i];
+ p+=line(v.route.slice(i),'#8299ad','stroke-dasharray=".14 .16"')+line(v.route.slice(0,i+1),'#007568','');
+ for(const [n,[x,y]] of [geom.start,...geom.points].entries()){
+ const color=n===0?'#293d53':v.acks[n-1]<=ms?'#007568':'#63748b';
+ p+='<circle cx="'+x+'" cy="'+(h-y)+'" r=".39" fill="'+color+'" stroke="white" stroke-width=".07"/><text x="'+x+'" y="'+(h-y+.16)+'" font-size=".47" text-anchor="middle" fill="white">'+(n||'起')+'</text>'}
+ const [x,y]=point;p+='<circle cx="'+x+'" cy="'+(h-y)+'" r=".25" fill="'+(v.fault!==null&&ms>=v.fault?'#cb570b':'#063a4b')+'" stroke="white" stroke-width=".075"/>';
+ $('map').innerHTML=p
+}
+const rep=data.report;
+text('clock','历史超期 '+rep.old+' 对　·　本轮超期 '+rep.late.toLocaleString()+' / 8,074 对　·　'+(rep.late||rep.different?'自动排班需复核，未出发':'仅供离线仿真')+'　·　未连接实机');
+function budget(){
+ const item=data.slots[+$('minutes').value-1];text('budget',item.minutes+' 分钟');
+ text('selected',item.jobs+' 张地图　/　'+item.families+' 种类型　/　预算占用 '+item.estimated+' 分钟　/　'+(item.status==='REVIEW'?'待复核':item.status==='NO_BUDGET'?'时间不足':item.ready+' 单可进仿真'));
+ $('slots').replaceChildren();
+ for(const k of item.sites.split(',').filter(Boolean)){
+  const b=document.createElement('button');b.textContent=k;
+  b.onclick=()=>{$('site').value=k;change()};$('slots').append(b)
+ }
+}
+function plot(){
+ const vals=data.signals[$('tape').value],n=vals.length,i=+$('cursor').value,c=$('signals').getContext('2d');
+ c.fillStyle='#edf3f7';c.fillRect(0,0,1600,220);
+ for(let j=0;j<400;j++){
+  const v=Math.min(...vals.slice(Math.floor(n*j/400),Math.floor(n*(j+1)/400)).map(x=>x[4]));
+  c.fillStyle=v<0?'#ba5d21':'#007568';
+  c.fillRect(j*4,96,3,-Math.sign(v||1)*Math.min(90,Math.max(3,Math.log1p(Math.abs(v))*11)))
+ }
+ c.fillStyle='#152f43';c.fillRect(1600*i/n,0,3,220);
+ const [at,total,wait,service,slack,seq,tr,delay,phases,code]=vals[i];text('when','传输样本 D'+tr+'　'+(at/1000).toFixed(2)+' 秒 · 图像 D'+seq);
+ text('phase','原始序号 '+code+'　·　将控制周期起点逐毫秒平移，20 个相位中有 '+phases+' 个相位超期。')
+ text('reading','第 '+(i+1)+' 对　总耗时 '+total+' ms　排队 '+wait+' ms　处理 '+service+' ms（含交接 '+delay+' ms）　'+(slack<0?'超期 ':'剩余 ')+Math.abs(slack)+' ms');
+}
+$('cursor').value=2768;$('tape').onchange=plot;
+for(const [k,title] of [[2768,'早窗'],[2769,'后一对'],[8062,'晚窗'],[8063,'后一对'],[6928,'中段超期']]){
+ const b=document.createElement('button');b.style='padding:3px 7px;font-size:14px';b.textContent=title;b.onclick=()=>{$('cursor').value=k;plot()};$('spots').append(b)
+}
+$('cursor').oninput=plot;$('minutes').oninput=budget;
+for(const k of Object.keys(data.curves))$('motion').add(new Option(k,k));
+function motion(){
+ const [a,b]=['0',$('lead').value].map(t=>data.curves[$('motion').value][t]);
+ const vals=a.map((x,i)=>[x[1],x[2],b[i][2]]),low=Math.min(0,...vals.flat()),high=Math.max(0,...vals.flat());
+ const row=y=>152-132*(y-low)/(high-low);
+ let g='<path d="M45 '+row(0)+'H624" stroke="#bacdd6"/>';
+ for(const y of [low,high])g+='<text x="2" y="'+(row(y)+4)+'" font-size="13">'+y.toFixed(1)+'°</text>';
+ for(const x of [0,100,200,300,400])g+='<text x="'+(45+x*1.43)+'" y="180" text-anchor="middle" font-size="12">'+x+' ms</text>';
+ ['#193044','#c46314','#007968'].forEach((color,j)=>{
+ const pairs=a.map((x,i)=>(45+1.43*(x[0]-a[0][0]))+','+row(vals[i][j]));
+ g+='<polyline points="'+pairs.join(' ')+'" stroke="'+color+'" stroke-width="2.5" fill="none"/>'});
+ $('turn').innerHTML=g;
+ text('result',vals.at(-1).map((n,i)=>['实测','回零起算','提前 '+$('lead').value+' ms'][i]+' '+n.toFixed(2)+'°').join('　/　'))
+}
+for(const t of [0,40,80,120,160,240,320,400])$('lead').add(new Option(t+' ms',t));$('lead').value='120';$('lead').onchange=motion;
+$('motion').value='D9';$('motion').onchange=motion;
+change();budget();motion();
+</script></html>

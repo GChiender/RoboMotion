@@ -1,0 +1,65 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>全身巡检实跑 · P30W 仿真</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f6;color:#163243;font:15px/1.6 system-ui,"Noto Sans CJK SC",sans-serif}
+main{max-width:1120px;padding:25px;margin:auto}h1{font-size:28px;margin:6px 0}h2{font-size:18px;margin:0 0 6px}b{color:#036f65}em{color:#c35012;font-weight:700;font-style:normal}p{margin:4px 0 10px;color:#486477}header{margin-bottom:12px}nav,footer{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0 15px}select,button{font:inherit;max-width:100%;cursor:pointer;color:#163243;border:1px solid #b1c7d2;padding:5px 10px;border-radius:7px;background:white}
+button:hover,button:focus-visible{background:#d6f1ed}section{padding:19px;border:1px solid #dce6ec;background:white;border-radius:14px;min-width:0}
+.grid{display:grid;grid-template-columns:1.18fr 1fr;gap:14px}svg{width:100%;height:322px;display:block}aside{color:#466073;font-size:14px;margin-top:10px}
+.right{font-variant-numeric:tabular-nums}input{accent-color:#0c756c;cursor:pointer;width:99%}#bars{margin:12px 0}
+.row{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:#3b586e}i{background:#e5edf1;border-radius:5px;height:6px;display:block;margin:4px 0 13px}i span{display:block;border-radius:5px;height:100%;background:#04796d}
+hr{border:none;border-top:1px solid #deeaef;margin:16px 0}footer section{flex:1;min-width:230px;padding:14px 17px;align-self:stretch}footer h2{font-size:16px}footer p{font-size:14px;margin:0}
+@media(max-width:800px){.grid{grid-template-columns:1fr}main{padding:12px}section{padding:13px}h1{font-size:23px}svg{height:265px}}
+</style>
+<main>
+<header><b>RoboDog　/　P30W-C0-HW0D3　/　MuJoCo 离线实验</b>
+<h1>三站巡检与返航</h1>
+<p>60 张布局 · 2 套动力学 · 2 条脚本建议路径。240 次完成中有 120 条不同物理轨迹。相同输入下，混合架构和 GPTAgent 的轨迹逐值相同。</p></header>
+<nav><select id="site" aria-label="地图"></select><button id="next">下一图</button><select id="model" aria-label="动力学"><option value="sr9">SR9 基线</option><option value="fit1">FIT1 候选</option></select><button id="worst">本图最大位置误差</button><button id="edge">查看 P38 角速度</button></nav>
+<div class="grid"><section>
+<h2 id="title"></h2><p id="sub"></p><svg id="map" role="img" aria-label="MuJoCo 基座轨迹，按回执选中分段"></svg>
+<aside><b>● 起点与已完成</b>　<em>● 当前段</em>　蓝点为三处巡点，紫圈为遇阻后恢复位置。轨迹经抽样显示，指标按原始数据计算。</aside>
+</section><section class="right">
+<h2 id="step"></h2>
+<input type="range" min="1" value="1" id="pick" aria-label="按动作选择到位回执">
+<div class="row"><button id="back">上一项</button><button id="advance">下一项</button></div>
+<aside>最后 500 ms · 每 0.5 ms 复算，共 1,001 个时点</aside>
+<div id="bars"></div><div id="pass"></div><hr>
+<aside id="stop"></aside>
+</section></div>
+<footer><section><h2>7 类异常 · 112 次</h2><p>全部挂起复核，之后无新的非零请求和任务推进。保留了指令斜坡回零过程。</p></section>
+<section><h2>接入同机实录 · 48 次</h2><p>最多 20 ms 撤销许可。10 Hz 识别无法每 20 ms 提供新帧。实拍结果只参与否决。</p></section>
+<section><h2>失联坐下 · 48 次</h2><p>独立模拟分支中水平偏移 294–303 mm。实机平移未知。主巡检保持挂起，未接入自动坐下。</p></section></footer>
+<aside>模拟使用合成双摄、测距、里程计与地图定位。到位判定用机身 z 轴角速度，三轴模长另列。没有向在线模型、现场设备或机器人发出请求。</aside>
+</main>
+<script>
+const data=/*DATA*/, $=id=>document.getElementById(id), site=$('site'), model=$('model'), pick=$('pick'), ids=Object.keys(data).sort()
+ids.forEach(id=>site.add(new Option(id+'  '+data[id].label,id)))
+function show(){
+ const m=data[site.value],r=m[model.value],i=pick.value-1,s=r.steps[i], svg=$('map'),[w,h]=m.size
+ $('title').textContent=m.label+' · '+w+' × '+h+' m'
+ $('sub').textContent=m.family+'  /  '+r.m.toFixed(2)+' m  /  '+r.duration.toFixed(1)+' s  /  中心净距下界 '+r.clearance.toFixed(3)+' m'
+ svg.setAttribute('viewBox',[-.2,-.2,w+.4,h+.4].join(' '))
+ const rect=(x,y,X,Y,c)=>'<rect x="'+x+'" y="'+(h-Y)+'" width="'+(X-x)+'" height="'+(Y-y)+'" fill="'+c+'"/>'
+ const circle=([x,y],a,c)=>'<circle cx="'+x+'" cy="'+(h-y)+'" r="'+a+'" fill="'+c+'"/>'
+ const path=(q,c,size)=>'<polyline fill="none" stroke="'+c+'" stroke-width="'+size+'" stroke-linecap="round" points="'+q.p.map(([x,y])=>x+','+(h-y)).join(' ')+'"/>'
+ svg.innerHTML=rect(0,0,w,h,'#eef3f7')+m.boxes.map(z=>rect(...z.slice(0,4),'#afbecb')).join('')+
+ r.steps.map(q=>path(q,'#becbd4',.09)).join('')+r.steps.slice(0,i).map(q=>path(q,'#007469',.1)).join('')+
+ m.points.map(z=>circle(z,.21,'#3970af')).join('')+circle(m.start,.19,'#007469')+
+ '<circle r=".32" stroke="#7949a2" stroke-width=".085" fill="none" cx="'+r.held[0]+'" cy="'+(h-r.held[1])+'"/>'+
+ path(s,'#d15713',.135)+circle(s.p.at(-1),.18,'#e56712')
+ $('step').textContent='第 '+(i+1)+' / '+r.steps.length+' 项　'+s.name+'　'+s.t.toFixed(2)+' s'
+ $('bars').innerHTML=[['位置偏差',s.mm,80,'mm',2],['航向偏差',s.deg,5,'°',2],['水平速率',s.v,10,'mm/s',3],['z 轴角速度',s.g,.05,'rad/s',5]].map(([a,v,b,u,n])=>
+ '<div class="row"><span>'+a+'</span><span>'+v.toFixed(n)+' / '+b+' '+u+'</span></div><i><span style="width:'+Math.min(100,100*v/b)+'%"></span></i>').join('')
+ $('pass').innerHTML=(s.ok?'<b>四项通过</b>':'<em>未通过</em>')+'　'+(s.xyz>.05?'<em>三轴模长超线</em>':'三轴模长')+' '+s.xyz.toFixed(5)+' rad/s'
+ $('stop').textContent='本圈在 '+(r.trigger/1000).toFixed(2)+' s 遇阻，持续净空 '+(r.clear/1000).toFixed(2)+' s 后，于 '+(r.release/1000).toFixed(2)+' s 恢复原动作。当前回执的辅助测距图龄 '+s.range_age+' ms，定位深度图龄 100 ms。'
+}
+function reset(){pick.max=data[site.value][model.value].steps.length;pick.value=1;show()}
+site.onchange=model.onchange=reset;pick.oninput=show
+$('next').onclick=()=>{site.selectedIndex=(site.selectedIndex+1)%ids.length;reset()}
+$('advance').onclick=()=>{pick.value=+pick.value%+pick.max+1;show()}
+$('back').onclick=()=>{pick.value=+pick.value>1?+pick.value-1:pick.max;show()}
+$('worst').onclick=()=>{const a=data[site.value][model.value].steps;pick.value=a.findIndex(s=>s.mm===Math.max(...a.map(v=>v.mm)))+1;show()}
+$('edge').onclick=()=>{site.value='P38';model.value='sr9';reset();pick.value=17;show()}
+site.value='P46';reset();pick.value=19;show()
+</script></html>

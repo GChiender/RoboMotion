@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline'">
+<title>P30W · 停车复盘</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#162f37;--grey:#52676e;--thin:#d4dfde;--green:#006b5a;--red:#9b3818;--base:#4e5ea1}
+body{margin:0;background:#eff3f2;color:var(--ink);font:15px/1.57 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,p{margin:0}h1{font-size:26px}h2{font-size:18px}h3{font-size:15px}
+header{background:#16383e;color:white;border-bottom:3px solid #71c9ac}
+header small{color:#b2d8cf;letter-spacing:1.4px}
+header>div,main{max-width:1230px;margin:auto;padding:17px 24px}
+.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px 13px}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+select,input,button{font:inherit;color:inherit;max-width:100%;cursor:pointer}
+button,select{background:white;border:1px solid #a6bbb7;border-radius:5px;min-height:39px;padding:5px 12px}
+button[aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}
+button:hover:not([aria-pressed=true]){background:#ebf6f2}
+:focus-visible{outline:3px solid #c86213;outline-offset:3px}
+header button{font-weight:600;background:#23474b;border-color:#608888}
+header button[aria-pressed=true],header button:hover{color:#133d38;background:#bbefdc;border-color:#bbefdc}
+#message{margin:0 0 13px;padding-left:13px;border-left:4px solid var(--green)}
+#message[data-fail=true]{border-left-color:var(--red)}
+#message strong{font-size:18px}
+.layout{display:grid;grid-template-columns:minmax(0,1.84fr) minmax(352px,1fr);gap:14px}
+article,aside,section{background:white;padding:17px 19px;border:1px solid var(--thin);border-radius:9px;min-width:0}
+.controls{display:flex;align-items:center;gap:6px 13px;flex-wrap:wrap;margin-bottom:11px}
+.controls label{display:flex;align-items:center;gap:6px;white-space:nowrap}
+small,footer{font-size:13.5px;color:var(--grey)}
+.base{color:var(--base)}.test,.pass{color:var(--green)}.fail{color:var(--red)}
+.key{display:flex;flex-wrap:wrap;gap:6px 15px;padding:7px 0 3px;font-size:14px}
+.key span:before{content:'';display:inline-block;width:21px;border-top:3px solid;vertical-align:middle;margin-right:5px}
+.key .base:before{border-top-style:dashed}.key .original:before{border-top:2px dotted}
+.original{color:#a45917}
+canvas{display:block;width:100%;height:418px;cursor:crosshair}
+.slider{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}
+input{accent-color:var(--green);width:100%}
+output{font-size:19px;font-weight:700}
+.seek{margin:5px 0 7px;display:flex;gap:6px;flex-wrap:wrap}
+.seek button{padding:3px 9px;font-size:14px;min-height:35px}
+aside .row+table{margin-top:9px}
+table{border-collapse:collapse;width:100%;text-align:right}
+th,td{padding:7px 4px;border-bottom:1px solid #e1e8e6;vertical-align:middle}
+th{font-size:14px;color:var(--grey);font-weight:500}
+th:first-child,td:first-child{text-align:left}
+td:first-child{font-size:14px}
+aside h3{margin-top:16px}
+aside p{margin-top:10px}
+aside td:not(:first-child){font-weight:600}aside th,aside td{padding:6px 3px}
+summary{cursor:pointer;color:var(--green);margin-top:11px}
+section,footer{margin-top:15px}
+#list button{border:0;text-align:left;background:none;min-height:32px;color:#1b4d54;font-weight:600}
+#list button[aria-pressed=true]{color:var(--green)}
+#list tr.selected{background:#def3ec}
+#list tr:first-child{background:#eff1fa}
+#list tbody tr:not(:first-child):hover{background:#e9f5f1}
+#list tr:not(:first-child){cursor:pointer}
+#sources{overflow-wrap:anywhere;font-size:13px}
+details p{margin-top:9px}
+[hidden]{display:none!important}
+@media(max-width:930px){.layout{grid-template-columns:1fr}}
+@media(max-width:670px){
+header>div,main{padding:12px 13px}h1{font-size:22px}body{font-size:14px}
+article,aside,section{padding:12px}nav{width:100%}nav button{padding:4px;flex:1}
+.controls{gap:5px;margin:0 0 7px;justify-content:space-between}.controls label:first-child{width:100%}.controls label:first-child select{flex:1}
+.controls label select,.controls button{padding:4px 7px}
+#message strong{font-size:16px}
+canvas{height:405px}#list thead{display:none}
+#list tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:1px 10px;border-bottom:1px solid var(--thin);padding:6px}
+#list td{display:flex;align-items:center;justify-content:space-between;border:none;padding:1px 0;gap:4px}
+#list td:before{content:attr(data-title);color:var(--grey);font-size:12px}
+#list td:first-child:before{display:none}#list button{padding:0}
+#list td:last-child{grid-column:span 2}
+#list td:first-child{font-weight:bold}.key{gap:4px 9px;font-size:13px}
+}
+</style></head>
+<body>
+<header><div class="row"><div><small>P30W　/　离线仿真　/　开发图</small><h1>停车时的腿部目标切换</h1></div>
+<nav aria-label="开发地图"><button id="T702">T702</button><button id="T714">T714</button><button id="S604">S604 原带</button></nav></div></header>
+<main>
+<div id="message" aria-live="polite"><strong id="headline"></strong><p id="note"></p></div>
+<div class="controls">
+<label>候选<select id="choice"></select></label>
+<label>髋轴<select id="axis"><option>左前 FL</option><option selected>右前 FR</option><option>左后 RL</option><option>右后 RR</option></select></label>
+<label>窗口<select id="range"><option>切换附近</option><option>整次停车</option></select></label>
+<button id="reset">重置</button>
+</div>
+<div class="layout">
+<article>
+<div class="row"><h2 id="title"></h2><small>以速度回零为 0 ms</small></div>
+<div class="key"><span class="base">原版限时差动</span><span class="test" id="legend"></span><span id="raw" class="original">过渡前原解</span></div>
+<canvas id="chart" role="img" aria-label="三条同步曲线"></canvas>
+<div class="slider">
+<button id="back" aria-label="前一拍">−20</button><input type="range" id="seek" min="-200" step="20" max="400" value="120" aria-label="相对回零的毫秒数"><button id="next" aria-label="后一拍">+20</button>
+</div>
+<div class="row"><div class="seek"><button id="prior">前一拍</button><button id="zero">回零</button><button id="early">+120 ms</button><button id="late">+240 ms</button></div><output id="cursor"></output></div>
+<small>点曲线或拖动滑块逐拍查看。机身左转为正，右转为负。髋曲线显示位置目标，角速度取模拟机身体轴 Z 分量。</small>
+</article>
+<aside>
+<div class="row"><h2>选中时刻</h2><b id="sample"></b></div>
+<table aria-label="选中时刻对照"><thead><tr><th>量与单位</th><th class="base">原版</th><th class="test">候选</th></tr></thead><tbody id="values"></tbody></table>
+<h3>本步停车与全程结果</h3>
+<table aria-label="本步和整条路线"><tbody id="summary"></tbody></table>
+<p id="why"></p><small id="end"></small>
+</aside>
+</div>
+<section><div class="row"><h2 id="tableTitle"></h2><small>选择任意候选即可对照原版</small></div>
+<table id="list" aria-label="全部七个方案的结果"><thead><tr><th>方案</th><th>首拍髋跳变 rad</th><th>角速度¹ rad/s</th><th>余转峰值 °</th><th>签收步数</th><th>耗时 s</th><th>全程结果</th></tr></thead><tbody id="modes"></tbody></table>
+<p><small>¹ 回零后 120 ms 的体轴角速度。240 ms 切换把三图的角速度峰值都推迟到了 +240 ms，单看 +120 ms 会高估改善。首拍髋跳变取四个髋轴目标变化的最大绝对值。峰值统计持续回零到下一次非零指令或记录终点，窗口长度因方案而异。耗时计整条记录，中止时提前结束。</small></p>
+<details><summary>查看比较方法与轨迹来源</summary>
+<p>每个候选从开场独立积分，同图路线和初始状态一致。预减速仅改变接近目标时的纵向速度上限。切换策略从限时差动基线单独开始，在轮角削顶且髋目标突变达到 0.20 rad 时，对 12 个腿轴位置目标进行过渡。切换前的原解取该分支同一拍。候选可能已在更早的停车处分岔。</p>
+<p>曲线以 20 ms 为一拍，姿态和角速度取拍头物理状态，陀螺为早 5 ms 的观测。髋位置目标是该拍 MIT 指令，阶梯显示。到点检查按目标航向误差加单帧余量，漂移检查按停车后 20 ms 的参考帧和后续帧相对转动加两帧余量，均以 5° 为限。图中的余转按回零这一拍为准，不直接等于判定值。</p>
+<div id="sources"></div></details>
+</section>
+<footer>仅 3 张已知开发图，原版 3 条、预减速 9 条、切换 9 条。结果仅适用于这些空场离线仿真，未验证真机、安全性或新场地泛化。</footer>
+</main>
+<script>
+'use strict';
+const scenes=__HANDOFF__;
+const $=id=>document.getElementById(id),fix=(v,d=3)=>v==null?'—':v.toFixed(d),sec=v=>v==null?'—':(v>0?'+':'')+v;
+const names=['左前','右前','左后','右后'],colors=['#4e5ea1','#006b5a','#a45917'];
+let scene,base,trial,time=120,axis=1,full=false,layout;
+function outcome(r){return ({complete:'返航通过',geometry_outside_arrival:'到点超限中止',drift_rotation:'漂移超限中止'})[r.reason]}
+function at(r,t){return r.samples[(t+200)/20]}
+function delta(r){return at(r,0)[4+axis]-at(r,-20)[4+axis]}
+function pair(id,rows){
+ $(id).replaceChildren();
+ for(const row of rows){
+  const tr=$(id).insertRow();
+  row.forEach((v,i)=>{const td=tr.insertCell();td.textContent=v;if(i>0)td.className=i===1?'base':'test'})
+ }
+}
+function table(){
+ $('modes').replaceChildren();
+ scene.runs.forEach((r,i)=>{
+   const tr=$('modes').insertRow();
+   if(i){
+    const b=document.createElement('button');b.textContent=r.label;b.setAttribute('aria-pressed',r===trial);
+    b.onclick=()=>{$('choice').value=i;show()};
+    tr.onclick=e=>{if(e.target!==b)b.click()};tr.insertCell().append(b);
+    if(r===trial)tr.className='selected';
+   }else tr.insertCell().textContent='原版限时差动';
+   [fix(r.jump),fix(at(r,120)[2]),fix(r.peak),r.steps+' / '+r.total,fix(r.time,2),outcome(r)].forEach((v,j)=>{
+      const td=tr.insertCell();td.textContent=v;td.dataset.title=$('list').tHead.rows[0].cells[j+1].textContent;
+      if(j===5)td.className=r.passed?'pass':'fail';
+   })
+ })
+}
+function show(){
+ base=scene.runs[0];trial=scene.runs[+$('choice').value];
+ axis=$('axis').selectedIndex;full=$('range').selectedIndex===1;
+ const limit=full?Math.max(base.until,trial.until)-20:400;
+ $('seek').max=limit;
+ $('legend').textContent=trial.label;$('raw').hidden=!['short','even','long'].includes(trial.mode);
+ $('title').textContent=scene.site+' · 第 '+scene.step+' 步 · '+names[axis]+'髋';
+ $('tableTitle').textContent=scene.site+' 全部方案';
+ $('message').dataset.fail=!trial.passed;
+ $('headline').textContent=scene.site+'　'+trial.label+' · '+outcome(trial);
+ $('note').textContent=scene.site==='S604'?'S604 六个候选均中止。240 ms 切换减小了初期角速度，最终到点航向含余量仍为 '+fix(scene.runs[6].arrival)+'°。':'T702 和 T714 都只有 240 ms 切换完成返航。三档预减速和较短切换均中止。';
+ pair('summary',[
+   ['本轴 −20 ms · rad',... [base,trial].map(r=>fix(at(r,-20)[4+axis]))],
+   ['本轴 0 ms · rad',... [base,trial].map(r=>fix(at(r,0)[4+axis]))],
+   ['本轴跳变 · rad',fix(delta(base)),fix(delta(trial))],
+   ['峰值 |ω| · rad/s',fix(base.spin),fix(trial.spin)],
+   ['出现时刻 · ms',sec(base.spin_ms),sec(trial.spin_ms)],
+   ['初始航向差 · °',fix(base.initial),fix(trial.initial)],
+   ['到点含余量 · °',fix(base.arrival),fix(trial.arrival)],
+   ['本步签收 · ms',sec(base.ack),sec(trial.ack)],
+   ['进入复核 · ms',sec(base.review),sec(trial.review)],
+   ['全程结果',outcome(base),outcome(trial)]
+ ]);
+ $('summary').lastChild.lastChild.className=trial.passed?'pass':'fail';
+ $('summary').lastChild.cells[1].className='fail';
+ $('why').textContent=trial.passed?'该步签收后继续行驶。全程 '+trial.steps+' 步均已签收。':trial.reason==='drift_rotation'?(trial.ack===null?'签收前':'签收后')+'因停车相对转动含余量超过 5° 中止。':'该步到点航向误差含余量大于 5°，未签收。';
+ $('end').textContent='原版 / 候选停车窗 '+base.until+' / '+trial.until+' ms。破折号表示未发生或无数据。';
+ $('sources').replaceChildren();
+ for(const r of [base,trial]){const p=document.createElement('p');p.textContent=r.label+' · 回零 '+r.zero+' ms · '+(r===base?'视觉/余转与预警01/':'本轮/')+r.source+' · SHA-256 '+r.trace;$('sources').append(p)}
+ table();seek(Math.min(time,limit))
+}
+function seek(t){
+ time=Math.max(-200,Math.min(+$('seek').max,20*Math.round(t/20)));
+ $('seek').value=time;$('cursor').textContent=$('sample').textContent=sec(time)+' ms';
+ $('back').disabled=time===-200;$('next').disabled=time===+$('seek').max;
+ const rows=[['髋目标 · rad',axis+4],['机身余转 · °',1],['角速度 · rad/s',2],['陀螺 · rad/s',3]];
+ pair('values',rows.map(([title,k])=>[title,...[base,trial].map(r=>fix(at(r,time)?.[k]))]));
+ draw()
+}
+function draw(){
+ const canvas=$('chart'),c=canvas.getContext('2d'),w=canvas.clientWidth,h=canvas.clientHeight,scale=Math.max(2,window.devicePixelRatio || 1);
+ canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);c.scale(scale,scale);
+ const lo=-200,hi=+$('seek').max,left=56,right=w-13,dx=(right-left)/(hi-lo),x=t=>left+(t-lo)*dx;
+ layout={left,dx,lo};
+ const gap=(h-23)/3,small=w<440,marks=full?(small?[0,800,1600,2400]:[0,400,800,1200,1600,2000,2400]):(small?[-200,0,200,400]:[-200,-100,0,100,200,300,400]);
+ const labels=['髋位置目标  /  rad','机身余转  /  °','体轴角速度  /  rad/s'];
+ function line(x0,y0,x1,y1,col,dash=[],size=1){
+   c.beginPath();c.strokeStyle=col;c.lineWidth=size;c.setLineDash(dash);c.moveTo(x0,y0);c.lineTo(x1,y1);c.stroke();c.setLineDash([]);
+ }
+ function txt(msg,x,y,align='left',color='#4d6368',bold=false){
+   c.fillStyle=color;c.textAlign=align;c.font=(bold?'600 ':'')+(small?'12px':'13px')+' system-ui,sans-serif';c.fillText(msg,x,y)
+ }
+ for(const [i,key] of [axis+4,1,2].entries()){
+   const top=i*gap+27,bottom=(i+1)*gap-9;
+   const series=[[base,key],[trial,key]];
+   if(!i&&!$('raw').hidden)series.push([trial,key+4]);
+   const vals=series.flatMap(([r,k])=>r.samples.filter(s=>s[0]<=hi).map(s=>s[k]));
+   let min=Math.min(...vals),max=Math.max(...vals);
+   if(i){min=Math.min(0,min);max=Math.max(0,max)}
+   const pad=Math.max(.005,(max-min)*.09);min-=pad;max+=pad;
+   const y=v=>top+(max-v)*(bottom-top)/(max-min);
+   txt(labels[i],1,top-11,'left','#1e4145',true);
+   c.fillStyle='#f3f7f6';c.fillRect(left,top,right-left,bottom-top);
+   for(const t of marks.filter(t=>t<=hi)){
+     line(x(t),top,x(t),bottom,t===0?'#658681':'#d8e3e1',t===0?[4,3]:[]);
+     if(i===2)txt(String(t),x(t),bottom+18,t===hi?'right':'center')
+   }
+   for(const v of [min,(max+min)/2,max]){
+     line(left,y(v),right,y(v),'#d5dfde');txt(fix(v,Math.abs(max-min)<.1?3:2),left-7,y(v)+4,'right');
+   }
+   if(min<0&&max>0)line(left,y(0),right,y(0),'#94a9a6',[3,3]);
+   if(time!==0)line(x(time),top,x(time),bottom,'#283d45');
+   for(const j of [2,0,1]){
+     if(!series[j])continue;
+     const [r,k]=series[j],col=colors[j],offset=at(r,time);
+     c.beginPath();c.strokeStyle=col;c.lineWidth=j===1?2.5:2.1;
+     c.setLineDash([ [6,4],[],[2,3] ][j]);
+     let last;
+     for(const s of r.samples){
+        if(s[0]>hi)break;
+        if(last===undefined)c.moveTo(x(s[0]),y(s[k]));
+        else{if(!i)c.lineTo(x(s[0]),y(last));c.lineTo(x(s[0]),y(s[k]))}
+        last=s[k];
+     }
+     c.stroke();c.setLineDash([]);
+     if(offset&&j!==2){
+       c.beginPath();c.arc(x(time),y(offset[k]),j===0?4.6:3.8,0,2*Math.PI);
+       c.fillStyle=col;c.fill();c.strokeStyle='white';c.lineWidth=1;c.stroke()
+     }
+   }
+ }
+ txt('ms',left-20,h-14,'right');
+ canvas.setAttribute('aria-label',scene.site+' '+trial.label+' 对照原版，'+names[axis]+'髋目标、余转、角速度，相对回零 '+time+' 毫秒')
+}
+for(const [i,r] of scenes[0].runs.entries())if(i)$('choice').append(new Option(r.label,i));
+function choose(s){scene=s;for(const m of scenes)$(m.site).setAttribute('aria-pressed',m===s);show()}
+for(const m of scenes)$(m.site).onclick=()=>choose(m);
+for(const id of ['choice','axis','range'])$(id).onchange=show;
+for(const [name,t] of Object.entries({prior:-20,zero:0,early:120,late:240}))$(name).onclick=()=>seek(t);
+$('back').onclick=()=>seek(time-20);$('next').onclick=()=>seek(time+20);
+$('seek').oninput=()=>seek(+$('seek').value);
+$('chart').onclick=e=>seek(layout.lo+(e.clientX-$('chart').getBoundingClientRect().left-layout.left)/layout.dx);
+$('reset').onclick=()=>{$('axis').selectedIndex=1;$('choice').value=6;$('range').selectedIndex=0;time=120;choose(scenes[0])};
+window.addEventListener('resize',draw);
+$('reset').click();
+</script></body></html>

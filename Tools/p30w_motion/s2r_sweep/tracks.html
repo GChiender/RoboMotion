@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>P30W · 巡检复盘</title>
+<style>
+:root{--ink:#173640;--teal:#006c60;--red:#a33618;--dim:#49636c;--line:#d2dfd9}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:15px/1.55 system-ui,sans-serif;background:#f1f5f3;font-variant-numeric:tabular-nums}
+main,header>div{max-width:1270px;margin:auto;padding:18px 26px}
+header{background:#11353b;color:white;border-bottom:4px solid #76cab4}
+h1,h2,h3,p{margin:0}h1{font-size:26px}h2{font-size:20px}h3{font-size:16px}
+small,footer{font-size:14px;color:var(--dim)}
+header small{color:#c0e2dc}header b{font-size:17px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+nav{display:grid;grid-template-columns:1fr 1.6fr 1.7fr auto;gap:12px;align-items:end;margin-bottom:15px}
+button,select{font:inherit;color:inherit;cursor:pointer;border:1px solid #adbfba;background:white;padding:5px 10px;border-radius:6px;min-height:39px;min-width:0;max-width:100%}
+button:hover{background:#edf7f2}button:disabled{opacity:.46;cursor:default}
+button.active,button[aria-pressed=true]{background:var(--teal);color:white;border-color:var(--teal)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #cf7221;outline-offset:3px}
+nav select{width:100%;display:block;margin-top:4px}
+section{display:grid;grid-template-columns:minmax(0,1.53fr) minmax(390px,1fr);gap:17px}
+article,aside{min-width:0;border:1px solid var(--line);border-radius:9px;background:white;padding:17px}
+#map{width:100%;display:block;margin:12px 0 6px;background:#f8faf9}
+.key{display:flex;flex-wrap:wrap;gap:3px 12px;margin:8px 0;color:var(--dim);font-size:14px}
+hr{border:0;border-top:1px solid var(--line);margin:13px 0}
+#clock{font-size:18px;font-weight:650}
+#seek{display:block;accent-color:var(--teal);width:100%;height:28px;margin:6px 0}
+.play,.buttons{display:flex;gap:6px;flex-wrap:wrap}
+.play>*{flex:auto}
+.ok{color:var(--teal)}.bad{color:var(--red)}
+#why{padding:12px;background:#edf6f0;border-radius:6px;border-left:4px solid var(--teal)}
+#why.bad{background:#fff1e9;border-color:#b75027}
+#status{font-size:19px;font-weight:700}
+#reason{margin-top:3px}
+.kpi{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:12px}
+.kpi b{display:block;font-size:20px}
+#visits{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+#visits button{display:flex;align-items:center;justify-content:space-between;gap:3px}
+#visits b{font-size:14px}
+#live{font-size:14px;min-height:23px}
+#highlight{border-color:#b95127;color:#a33618;font-weight:600;background:#fff8ef}
+#events{margin:9px 0}
+#events button{font-size:14px;min-height:35px}
+#bars{width:100%;display:block;cursor:pointer}
+#source{font-size:13px;overflow-wrap:anywhere}summary{cursor:pointer}
+footer{margin:16px auto}
+[hidden]{display:none!important}
+@media(max-width:899px){
+ main,header>div{padding:12px 14px}
+ nav{grid-template-columns:minmax(0,1fr);gap:8px}nav label{display:flex;gap:8px;align-items:center;white-space:nowrap}nav select{width:0;flex:1;overflow:hidden;text-overflow:ellipsis}
+ nav label:nth-child(3){grid-column:1/-1}
+ .navbuttons{grid-column:1/-1;display:flex;gap:6px}.navbuttons button{flex:1}
+ article,aside{padding:12px}section{grid-template-columns:minmax(0,1fr);gap:12px}
+ h1{font-size:22px}h2{font-size:18px}.play button{padding:4px 7px}
+ #map{margin:9px 0}#visits button{padding:5px 7px}
+}
+</style></head>
+<body>
+<header><div class="row"><div><small>P30W　/　离线 MuJoCo 轨迹</small><h1>巡检任务复盘</h1></div>
+<div><b id="totals"></b><br><small>32 张图 · 每图 8 项 · 无实机接口</small></div></div></header>
+<main>
+<nav aria-label="选择场次">
+<label>按结果筛选<select id="filter"><option value="all">全部任务</option><option value="failed">仅需复核</option><option value="overlap">执行许可重叠</option><option value="dock">归位未达标</option><option value="pass">离线通过</option></select></label>
+<label>地图<select id="site"></select></label>
+<label>试验条件<select id="trial"></select></label>
+<div class="navbuttons"><button id="prev">上一项</button> <button id="next">下一项</button> <button id="reset">重置</button></div>
+</nav>
+<p id="empty" hidden>没有符合条件的任务。可点击重置。</p>
+<section id="content">
+<article>
+<div class="row"><div><small id="family"></small><h2 id="name"></h2></div><div class="buttons"><button id="full">全程</button><button id="zoom">跟随近景</button></div></div>
+<canvas id="map" role="img" width="1440" height="1000" aria-label="本次仿真记录的实际轨迹"></canvas>
+<div class="key"><b style="color:#007265">━ 巡检</b><b style="color:#744899">┄ 返航</b><b style="color:#1b5789">▲ 当前朝向</b><b style="color:#a24413">● 目标</b><span>H 家点　1–3 点检</span><span>预警框 占区变红　黄带 规划禁行区</span></div>
+<hr>
+<div class="row"><span id="clock"></span><b id="progress"></b></div>
+<input type="range" aria-label="记录时间" id="seek" min="0" step="1" value="0">
+<div class="play"><button id="play" class="active">播放</button><select id="rate" aria-label="回放速度"><option value=".25">¼ 倍</option><option value="1">1 倍</option><option value="10">10 倍</option><option value="40">40 倍</option></select><button id="begin">开始</button><button id="back">前一帧</button><button id="forward">后一帧</button><button id="end">末帧</button></div>
+<div class="row" style="margin-top:8px"><small id="pose"></small><small id="phase"></small></div>
+</article>
+<aside>
+<div id="why" aria-live="polite"><div class="row"><span id="status"></span><button id="highlight">定位问题</button></div><p id="reason"></p></div>
+<div class="kpi"><div><small>仿真实际里程</small><b id="meters"></b></div><div><small>记录时长</small><b id="duration"></b></div><div><small>末帧距家点</small><b id="home"></b></div><div><small>末帧航向偏差</small><b id="angle"></b></div></div>
+<hr>
+<div class="row"><h3>点检与返航</h3><small id="sign"></small></div>
+<div id="visits"></div>
+<p id="sweep"></p>
+<hr>
+<div class="row"><h3>动态目标 · 前 14 秒</h3><button id="early">看前 14 秒</button></div>
+<canvas id="bars" width="900" height="232" role="img" aria-label="占区与上层及执行许可时序"></canvas>
+<div id="live"></div><div id="events" class="buttons"></div>
+<p id="overlap"></p><small id="conflict"></small>
+<hr>
+<details><summary>核验口径与原始记录</summary><p>按任务表 chosen 显示。要求原判定可用、预警区全程避开标记中心线、距家点不超过 80 mm、末航向偏差不超过 5°、固定占地与边缘中心距至少 0.67 m。离线结果不代表实机可执行。</p><div id="source"></div></details>
+</aside>
+</section>
+<footer>地图全线来自已记录的仿真位姿，含当前时刻之后的轨迹。线色分出返航，虚线不会补齐中断。坐标单位为米，朝右为 0°，逆时针为正。里程由 20 ms 位姿累加，显示帧在前 14 秒每 20 ms 一帧，其余最多间隔 200 ms。事件按钮跳到对应或紧随的显示帧。目标仅绘制有位置记录的样本，许可重叠按原核验时序统计，不等同于碰撞。</footer>
+</main>
+<script>
+'use strict';
+const maps=__RECORDS__;
+const allRuns=maps.flatMap(s=>s.trials), $=s=>document.getElementById(s);
+const names=['原带 · 空场','宽带 · 空场','宽带 · 南→北 0.8 m/s','宽带 · 北→南 0.8 m/s','宽带 · 南→北 1.25 m/s','宽带 · 北→南 1.25 m/s','宽带 · 右侧突现','宽带 · 左侧突现'];
+const fix=(n,d=2)=>n.toFixed(d), sec=t=>fix(t/1000,2)+' s', ms=t=>t+' ms';
+const T=(id,v)=>$(id).textContent=v;
+let list=[],scene,r,points,pre,index=0,closeup=false,frame=0,origin=0,offset=0;
+function words(b64){
+ const bytes=atob(b64),out=new Uint16Array(bytes.length/2);
+ for(let i=0;i<out.length;i++)out[i]=bytes.charCodeAt(i*2)+256*bytes.charCodeAt(i*2+1);
+ return out;
+}
+function decode(record){
+ const w=words(record.trajectory),path=[];
+ for(let i=0;i<w.length;i+=5)path.push([w[i]*20,w[i+1]/1000,w[i+2]/1000,(w[i+3]-4000)/1000,w[i+4]/1000]);
+ return path;
+}
+function condition(v){return names[maps.find(s=>s.id===v.site).trials.indexOf(v)]}
+function status(v){
+ const flags=[],messages={geometry_outside_arrival:'到点几何超限',drift_rotation:'转向漂移',hold_timeout:'等待超时',action_timeout:'动作超时'};
+ if(!v.strict)flags.push(messages[v.reason]||'任务未完成');
+ if(v.overlap_ms)flags.push('占区与执行许可重叠 '+ms(v.overlap_ms));
+ else if(v.high_ms)flags.push('占区与上层许可重叠 '+ms(v.high_ms));
+ if(v.entry_ms!=null&&!v.all_still)flags.push('入区前未满足停稳要求');
+ if(v.intersect)flags.push('目标间距非正');
+ if(!v.swept)flags.push('预警区扫过标记通道');
+ if(v.fixed_m<.67)flags.push('固定净空未达标');
+ if(!v.docked)flags.push('末帧归位未达标');
+ if(!v.chosen)return flags.join('。')||'原任务核验未通过';
+ return v.phase==='empty'?'空场任务达标，未检验动态制动。':v.entry_ms==null?'目标未进入预警区，未验证入区制动。':'本项通过，仍需核对其他条件。';
+}
+function marker(v){
+ if(v.first_exec!=null||v.first_graph!=null){
+   const t=v.first_exec??v.first_graph;
+   return Math.max(t,v.entry_ms??0);
+ }
+ return v.first_sweep??(v.entry_ms!=null&&!v.all_still?v.entry_ms:null)??v.review_ms??v.end_ms;
+}
+function halt(){if(frame)cancelAnimationFrame(frame);frame=0;T('play','播放')}
+function nearest(t){
+ let lo=0, hi=points.length-1;
+ while(lo<hi){let m=(lo+hi)>>1;if(points[m][0]<t)lo=m+1;else hi=m}
+ return lo;
+}
+function gotoTime(t){halt();setFrame(nearest(t))}
+function tick(now){
+ const at=offset+(now-origin)*Number($('rate').value);
+ const i=nearest(at);
+ if(i!==index)setFrame(i);
+ if(i>=points.length-1)halt();else frame=requestAnimationFrame(tick);
+}
+function start(){
+ if(frame)return halt();
+ if(index===points.length-1)setFrame(0);
+ origin=performance.now();offset=points[index][0];T('play','暂停');frame=requestAnimationFrame(tick);
+}
+function viewpoint(flag){
+ closeup=flag;$('full').setAttribute('aria-pressed',!flag);$('zoom').setAttribute('aria-pressed',flag);paint()
+}
+function setFrame(i){
+ index=Math.max(0,Math.min(points.length-1,i));
+ const [t,x,y,heading,len]=points[index],k=t/20;
+ $('seek').value=index;$('back').disabled=index===0;$('forward').disabled=index===points.length-1;
+ T('clock',sec(t)+' / '+sec(r.end_ms));
+ T('progress','累计 '+fix(len)+' m');
+ T('pose','位置 ('+fix(x,3)+', '+fix(y,3)+') m　朝向 '+fix(heading*180/Math.PI,1)+'°');
+ T('phase',t===r.end_ms?'记录结束':r.return_ms!=null&&t>=r.return_ms?'返航中':t<3000?'起步前':'巡检中');
+ const f=pre[3*k+2]||0;
+ T('live',t>=14000?'动态核验窗口已结束':t+' ms　'+(f&1?'目标在场':'无目标位置')+' · '+(f&2?'时段内占区':'未占区')+' · '+(f&4?'允许执行':'执行受限'));
+ $('live').className=(f&6)===6?'bad':'';
+ paint();bars();
+}
+function paint(){
+ const el=$('map'),g=el.getContext('2d'),small=el.clientWidth<480;
+ g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,720,500);
+ const [t,x,y,h]=points[index],scale=closeup?91:41.5;
+ const X=a=>360+scale*(a-(closeup?x:7)),Y=b=>250-scale*(b-(closeup?y:5.6));
+ const line=(x0,y0,x1,y1,c,w)=>{
+   g.beginPath();g.moveTo(X(x0),Y(y0));g.lineTo(X(x1),Y(y1));g.strokeStyle=c;g.lineWidth=w;g.stroke()
+ };
+ function box(x0,y0,x1,y1,fill,c){
+   const b=[X(x0),Y(y1),(x1-x0)*scale,(y1-y0)*scale];
+   g.fillStyle=fill;g.fillRect(...b);g.strokeStyle=c;g.lineWidth=1.5;g.strokeRect(...b);
+ }
+ function dot(a,b,q,c,text){
+   g.beginPath();g.arc(X(a),Y(b),q,0,Math.PI*2);g.fillStyle=c;g.fill();
+   g.lineWidth=2;g.strokeStyle='white';g.stroke();
+   if(text){g.fillStyle='white';g.textAlign='center';g.textBaseline='middle';g.font='bold '+(small?23:18)+'px system-ui';g.fillText(text,X(a),Y(b))}
+ }
+ box(0,0,14,11.2,'#f8fbfa','#99afb0');
+ for(let i=1;i<14;i++)line(i,0,i,11.2,'#dde6e4',1);
+ for(let i=1;i<11.2;i++)line(0,i,14,i,'#dde6e4',1);
+ if(r.plan==='standard')box(4.2,3.4,5.,7.8,'#fff0d4','#ce9043');
+ else box(3.,2.,6.2,9.2,'#fff0d4','#ce9043');
+ g.setLineDash([6,5]);line(4.6,3.6,4.6,7.6,'#ad6212',3);g.setLineDash([]);
+ [3.6,7.6].forEach(b=>dot(4.6,b,6,'#ad6212'));
+ for(const [a,b,c,d] of scene.boxes)box(a,b,c,d,'#466977','#254456');
+ g.lineJoin='round';
+ for(const home of [false,true]){
+   if(home&&r.return_ms==null)continue;
+   const b=home?nearest(r.return_ms):0, e=(!home&&r.return_ms!=null)?nearest(r.return_ms):points.length-1;
+   g.beginPath();g.moveTo(X(points[b][1]),Y(points[b][2]));
+   for(let j=b+1;j<=e;j++)g.lineTo(X(points[j][1]),Y(points[j][2]));
+   g.strokeStyle=home?'#744899':'#007265';g.lineWidth=small?6:4.7;
+   if(home)g.setLineDash([9,7]);g.stroke();g.setLineDash([]);
+ }
+ scene.points.forEach((p,j)=>dot(...p,small?19:15,'#006c60',j+1));
+ dot(1.8,5.6,small?19:15,'#173640','H');
+ const q=pre[3*(t/20)+2]||0;
+ g.save();g.translate(X(x),Y(y));g.rotate(-h);
+ g.fillStyle=(q&2)?'rgba(201,68,19,.18)':'rgba(32,99,166,.12)';g.strokeStyle=(q&2)?'#bb4718':'#195e98';
+ const dims=[-.405*scale,-.845*scale,2.31*scale,1.69*scale];g.lineWidth=2.5;g.fillRect(...dims);g.strokeRect(...dims);
+ g.beginPath();g.moveTo(19,0);g.lineTo(-12,-12);g.lineTo(-7,0);g.lineTo(-12,12);g.closePath();
+ g.fillStyle='#19558c';g.strokeStyle='white';g.lineWidth=2;g.fill();g.stroke();g.restore();
+ if(q&1)dot(pre[3*t/20]/1000,pre[3*t/20+1]/1000,Math.max(9,scale*.14),'#b33f15');
+ g.fillStyle='#1e3b49';g.font='600 '+(small?22:18)+'px system-ui';g.textAlign='left';g.textBaseline='middle';g.fillText('1 m',13,21);
+ g.fillRect(13,39,scale,3);
+ el.setAttribute('aria-label',r.site+'，'+condition(r)+'，'+sec(t)+'，'+$('pose').textContent);
+}
+function bars(){
+ const el=$('bars'),g=el.getContext('2d');
+ g.clearRect(0,0,900,232);g.font='600 27px system-ui';g.textAlign='left';g.textBaseline='middle';
+ const marks=[['目标占区',2,'#b54313'],['上层许可',8,'#436e90'],['执行许可',4,'#147365']];
+ marks.forEach(([label,bit,color],j)=>{
+   const y=14+57*j;g.fillStyle='#26404c';g.fillText(label,0,y+16);g.fillStyle='#ecf1ef';g.fillRect(155,y,700,32);
+   for(let i=0;i<700;i++){
+     const f=pre[i*3+2];if(f&bit){g.fillStyle=j&&(f&2)?'#b54313':color;g.fillRect(155+i,y,1,32)}
+   }
+ });
+ g.fillStyle='#49636c';g.font='24px system-ui';g.textAlign='center';
+ for(let s=0;s<=14;s+=2)g.fillText(s+' s',155+s*50,201);
+ const t=points[index][0];
+ if(t<=14000){g.fillStyle='#142d35';g.fillRect(154+t/20,5,4,166)}
+}
+function eventButton(id,label,at,short){
+ const b=document.createElement('button');b.textContent=label+' ';
+ const detail=document.createElement('b');detail.textContent=at==null?'未记录':short?sec(at):ms(at);
+ b.append(detail);b.disabled=at==null;b.onclick=()=>gotoTime(at);$(id).append(b)
+}
+function select(v){
+ halt();r=v;scene=maps.find(s=>s.id===r.site);pre=words(r.prefix);points=decode(r);
+ $('site').value=r.site;
+ $('trial').replaceChildren(...scene.trials.filter(v=>list.includes(v)).map(d=>new Option(condition(d)+(d.chosen?' · 通过':' · 复核'),allRuns.indexOf(d))));
+ $('trial').value=allRuns.indexOf(r);
+ $('prev').disabled=list.indexOf(r)===0;$('next').disabled=list.indexOf(r)===list.length-1;
+ T('family',scene.family+'　·　筛选中第 '+(list.indexOf(r)+1)+' / '+list.length+' 项');
+ T('name',scene.id+'　'+scene.label);
+ T('status',r.chosen?'离线通过':'需要复核');$('why').className=r.chosen?'ok':'bad';
+ T('reason',status(r));$('highlight').hidden=!!r.chosen;
+ T('meters',fix(r.length_m)+' m');T('duration',sec(r.end_ms));T('home',fix(r.home_mm,1)+' mm');T('angle',fix(r.heading_deg)+'°');
+ T('sign',r.signed+' / 3 已签收');$('visits').replaceChildren();
+ for(let j=0;j<3;j++)eventButton('visits','站 '+(j+1)+(r.visits[j]&&!r.visits[j][1]?' 未签':''),r.visits[j]?.[0],true);
+ eventButton('visits','返航',r.return_ms,true);
+ T('sweep',(r.swept?'预警区未扫入标记通道':'预警区可能扫入 '+ms(r.sweep_ms))+'。固定障碍与边界最小中心距 '+fix(r.fixed_m,3)+' m。');
+ $('events').replaceChildren();
+ for(const [name,at] of [['出现',r.expected_ms],['报警',r.alarm_ms],['入区',r.entry_ms],['禁行',r.deny_ms],['回零',r.zero_ms],['停稳',r.stable_ms],['扫入',r.first_sweep],['复核',r.review_ms]]){
+    if(at!=null)eventButton('events',name,at,false);
+ }
+ T('overlap',r.phase==='empty'?'空场，无动态目标。':'占区 '+ms(r.occupied_ms)+'，与上层许可重叠 '+ms(r.high_ms)+'，与执行许可重叠 '+ms(r.overlap_ms)+'。');
+ T('conflict',r.first_exec==null?'每格 20 ms，可点击图条定位时刻。':'首次重叠所在时段 ['+r.first_exec+', '+(r.first_exec+20)+') ms。红色标出占区及对应的许可时段。');
+ T('source','来源 '+r.plan+' / '+r.kind+' · '+r.provider+'。任务结果 '+r.reason+' / '+r.result+'。轨迹 SHA-256 '+r.trace);
+ $('seek').max=points.length-1;$('rate').value=r.phase==='empty'?'10':'1';
+ const at=r.chosen?(r.expected_ms==null?r.return_ms:Math.max(r.expected_ms,r.closest_ms??0)):marker(r);
+ gotoTime(at??0);viewpoint(false);
+}
+function filter(){
+ halt();
+ const k=$('filter').value;
+ list=allRuns.filter(r=>({all:true,failed:!r.chosen,overlap:r.overlap_ms>0,dock:!r.docked,pass:!!r.chosen})[k]);
+ const sites=maps.filter(s=>s.trials.some(t=>list.includes(t)));
+ $('site').replaceChildren(...sites.map(s=>new Option(s.id+' '+s.label,s.id)));
+ $('empty').hidden=!!list.length;$('content').hidden=!list.length;
+ if(!list.length){$('trial').replaceChildren();$('prev').disabled=true;$('next').disabled=true;return}
+ select(list.includes(r)?r:list[0]);
+}
+$('site').onchange=()=>{
+ const candidates=list.filter(t=>t.site===$('site').value);
+ select(candidates.find(t=>t.kind===r.kind&&t.plan===r.plan)||candidates[0])
+};
+$('trial').onchange=()=>select(allRuns[+$('trial').value]);
+$('filter').onchange=filter;
+$('reset').onclick=()=>{r=null;$('filter').value='all';filter()};
+$('prev').onclick=()=>select(list[list.indexOf(r)-1]);$('next').onclick=()=>select(list[list.indexOf(r)+1]);
+$('play').onclick=start;$('seek').oninput=()=>{halt();setFrame(+$('seek').value)};
+$('back').onclick=()=>{halt();setFrame(index-1)};$('forward').onclick=()=>{halt();setFrame(index+1)};
+$('rate').onchange=()=>{if(frame){halt();start()}};
+$('highlight').onclick=()=>{gotoTime(marker(r));viewpoint(!!r.overlap_ms)};
+$('early').onclick=()=>{gotoTime(Math.max(0,(r.expected_ms??0)-500));viewpoint(true);$('rate').value='1'};
+$('full').onclick=()=>viewpoint(false);$('zoom').onclick=()=>viewpoint(true);
+$('begin').onclick=()=>gotoTime(0);$('end').onclick=()=>gotoTime(r.end_ms);
+$('bars').onclick=e=>{const b=$('bars').getBoundingClientRect();gotoTime(Math.min(14000,Math.max(0,((e.clientX-b.left)*900/b.width-155)*20)))};
+window.addEventListener('resize',()=>{if(list.length)paint()});
+T('totals',allRuns.length+' 项 · 离线通过 '+allRuns.filter(v=>v.chosen).length+' · 需复核 '+allRuns.filter(v=>!v.chosen).length);
+filter();
+</script></body></html>

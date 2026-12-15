@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../../.."
+export P30_SHADOW_SOURCE="$HOME/Workspace/RoboDog/实验/P30W_仿真训练/手动双向三圈_20261212T100859Z/视觉"
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+export LANGSMITH_TRACING=false LANGCHAIN_TRACING_V2=false PYTHONDONTWRITEBYTECODE=1
+export PYTHONPATH="$PWD/Tools/p30w_motion:$PWD/Tools"
+u=unit_tests/task_p30w_s2r_provenance
+runner="${P30W_TEST_RUNNER:-unit_test_line.py}"
+while read -r sub
+do
+    env=p30-sim2sim
+    case "$sub" in
+        */bias|*/parallax|*/clock|*/image|*initial/optic|*/camera|*contact/rgb|*/verify_wheel|*/texture) env=isaaclab ;;
+    esac
+    d=$(/usr/bin/python3 "$runner" --root . --task task_p30w_s2r_provenance --phase regression -- "$HOME/miniconda3/envs/$env/bin/python" -B -m unittest discover -v -s "$PWD/unit_tests/$sub")
+    echo "$sub $d"
+    tail -3 "$d/stderr.log"
+done < <(grep '^task_' "$u/main/suites.txt")

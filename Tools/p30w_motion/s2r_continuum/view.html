@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>P30W 巡检 · 连续时钟</title>
+<style>
+:root{--ink:#132e37;--mid:#4c646d;--rule:#cddad9;--pad:#edf3f2;--green:#006a5c;--blue:#335eac;--red:#a73c09;--soft:#fff1df}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#f2f5f2;font:15px/1.62 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit;cursor:pointer;accent-color:var(--green)}
+button,select{border:1px solid #b2c4c3;border-radius:7px;background:white;min-height:38px;padding:5px 12px}
+button:hover,select:hover{background:#ecf7f4}
+:focus-visible{outline:3px solid #3f88c0;outline-offset:3px}
+input[type=range]{width:100%;margin:0;height:27px;display:block}
+main,.wrap{width:min(1100px,93%);margin:auto}
+header{background:#113037;color:#f1f9fa}
+header .wrap{display:flex;align-items:center;gap:15px;padding:23px 0}
+header svg{width:40px;flex:none}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(22px,3vw,30px);line-height:1.45}
+h2{font-size:clamp(19px,2.5vw,23px);line-height:1.35}
+h3{font-size:17px}
+small,.note{color:var(--mid);font-size:13px}
+header small{color:#bed8d9}
+nav{margin-left:auto;display:flex;gap:20px;font-size:14px}
+a{color:inherit;text-underline-offset:5px;text-decoration-color:#63898d}
+section{margin:26px auto 30px;scroll-margin:18px}
+.head,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.head{margin-bottom:12px}
+.head h2 span{font-size:14px;color:var(--green);vertical-align:3px;margin-right:10px}
+.panel{padding:20px;background:white;border:1px solid var(--rule);border-radius:12px}
+.arms{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.arms button{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;font-weight:600;text-align:left}
+.arms small{font-weight:400;display:block}
+.arms strong{font-size:21px}
+button[aria-pressed=true]{color:#fff;background:var(--green);border-color:var(--green)}
+.arms button[aria-pressed=true] small{color:#f1fcf6}
+#over[aria-pressed=true]{background:#974113;border-color:#974113}
+.cols{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(315px,1fr);gap:26px;align-items:start}
+#runs{margin-top:16px}
+.side{display:grid;gap:13px}
+#mode{font-size:13px;letter-spacing:.2px;color:var(--green)}
+#site{max-width:100%;font-weight:600}
+#map{display:block;width:100%;background:#f1f6f5;border-radius:8px;max-height:365px}
+#map text{font-weight:bold}
+.plotLabel{margin:8px 0 3px;display:flex;align-items:center;justify-content:space-between;gap:7px;font-size:13px;color:var(--mid)}
+output{font-weight:700;color:var(--ink)}
+.pill{font-size:13px;padding:4px 9px;border-radius:4px;color:var(--green);background:#e1f3ec;font-weight:600}
+.warn{color:var(--red);background:var(--soft)}
+#outcome{font-size:19px;font-weight:650}
+.callout{background:var(--pad);padding:12px 14px;border-radius:7px}
+.callout p{color:#38545d;font-size:14px;margin-top:4px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{text-align:right;padding:8px 4px;border-bottom:1px solid #dce5e4}
+th{color:var(--mid);font-weight:500;font-size:13px}
+td:first-child,th:first-child{text-align:left}
+#stops td:last-child{font-weight:600}
+.ok{color:var(--green)}.alert{color:var(--red)}.blue{color:var(--blue)}
+.controls{display:flex;flex-wrap:wrap;gap:6px}
+.controls button{font-size:13px;padding:5px 10px;flex-grow:1}
+.tail{margin-top:12px;border-top:1px solid var(--rule);padding-top:10px}
+.queue{display:grid;gap:8px}
+.queue button{padding:11px 12px;display:block;text-align:left}
+.queue button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--green);background:#edf7f3;color:var(--ink)}
+.queue i{display:block;height:100%;position:absolute}
+.strip{display:block;height:18px;background:#e4eae9;position:relative;margin:7px 0;border-radius:3px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 15px;color:var(--mid);font-size:13px}
+.legend span:before{content:'';display:inline-block;width:10px;height:10px;background:var(--c);border-radius:2px;margin-right:6px}
+.plot{width:100%;display:block;cursor:crosshair}
+.grid{stroke:#d7e1df;stroke-width:1}
+.plot text{font-size:15px;fill:var(--mid)}
+#bench{margin:8px auto}
+#bench td:nth-child(2){color:#814113}
+#bench td:last-child{color:var(--green)}
+#readout strong{display:block;font-size:18px}
+#readout{font-size:13px;color:var(--mid)}
+footer{padding:2px 0 34px;font-size:13px;color:var(--mid)}
+@media(max-width:870px){
+  .cols{grid-template-columns:1fr;gap:18px}
+  .arms button{display:block;padding:9px;text-align:center}
+  header .wrap{flex-wrap:wrap;gap:8px;padding:17px 0}
+  nav{margin:0;width:100%;gap:15px;justify-content:space-between}
+  .panel{padding:14px}
+  #map{max-height:400px}
+  .side{gap:10px}
+}
+@media(max-width:520px){
+  .panel{padding:11px}
+  .arms{gap:5px}
+  .arms button{padding:7px 2px;font-size:13px}
+  .arms strong{display:block;font-size:18px}
+  .arms small{font-size:11px}
+  header svg{width:33px}
+  .controls button{font-size:12px;padding:4px 6px}
+  .plot text{font-size:19px}
+  .plotLabel,.note,small,.legend{font-size:12px}
+  .head{gap:5px}
+  .row{gap:5px}
+  #readout strong{font-size:16px}
+  #map{max-height:none}
+  td,th{font-size:13px;padding:7px 2px}
+  nav{font-size:13px}
+  .queue button{font-size:14px}
+  .queue button small{display:block}
+  #mode{font-size:12px}
+}
+</style>
+<header><div class="wrap">
+<svg viewBox="0 0 44 44" aria-hidden="true"><g stroke="#8cdebb" fill="none" stroke-width="3"><circle cx="22" cy="22" r="19"/><path d="M22 7v15l9 5M3 22h5m28 0h5M22 36v5"/></g></svg>
+<div><h1>P30W 巡检 · 连续时钟</h1><small>离线仿真与实录核对　/　P30W-C0-HW0D3</small></div>
+<nav><a href="#routes">地图复跑</a><a href="#orders">连续派单</a><a href="#vision">双摄耗时</a><a href="#d9">制动余转</a></nav>
+</div></header>
+<main>
+<section id="routes">
+<div class="head"><h2><span>01</span>同一张地图，三种交付时刻</h2><small>每组 32 张地图独立启动 · 数字为完成三站并通过返航验收的地图数</small></div>
+<div class="panel">
+<div class="arms" id="arms" role="group" aria-label="图像时序">
+<button id="over"><span>晚 1 ns<small>注入超期</small></span><strong></strong></button>
+<button id="edge"><span>正好截止<small>注入延迟</small></span><strong></strong></button>
+<button id="fresh"><span>并行裁剪<small>工作站重测</small></span><strong></strong></button>
+</div>
+<div class="cols" id="runs">
+<div>
+<svg id="map" role="img" aria-label="俯视图，实线为已行驶路径，虚线为本次记录的后续路径"></svg>
+<label class="plotLabel" for="time">单图时钟 · 秒 <output id="now"></output></label>
+<input type="range" id="time" step="20" min="0">
+<div class="controls"><button id="begin">起点</button><button id="shot">拍照</button><button id="limit">截止</button><button id="receipt">回执</button><button id="end">终点</button></div>
+</div>
+<div class="side">
+<div class="row"><select id="site" aria-label="地图"></select><span id="mode"></span></div>
+<div class="row"><h3 id="outcome"></h3><span id="state" class="pill"></span></div>
+<table aria-label="所选时刻的回执"><thead><tr><th>站点</th><th>拍照 / 秒</th><th>回执 / 秒</th><th>当前状态</th></tr></thead><tbody id="stops"></tbody></table>
+<div class="callout"><h3 id="decision"></h3><p id="detail"></p></div>
+<button id="compare">回到 V702 的第二站</button>
+<p id="modeNote" class="note"></p>
+</div></div>
+<p class="note tail">第 2,755 对双图的模拟截止时刻为 184.00 秒。前两组只改这对图的交付时刻，1 ns 是注入量，未测出真机纳秒级精度。切换组别可核对同一时刻，超过记录时长时取末点。圆环标出机身中心。网格为 1 米，实线为已行驶路径，虚线为本次记录的后续路径。位置按 0.5 秒抽样插值，回执和故障按原时标显示。</p>
+</div></section>
+<section id="orders">
+<div class="head"><h2><span>02</span>切换地图后，时钟继续走</h2><small>选择一条队列，核对全局时刻与未完成站点</small></div>
+<div class="panel">
+<div class="cols"><div class="side">
+<div class="legend"><span style="--c:#007667">第一单</span><span style="--c:#325ca4">第二单</span><span style="--c:#a4b3bd">初始化</span><span style="--c:#b34210">触发复核</span></div>
+<div class="queue" id="queue" role="group" aria-label="选择队列"></div>
+<p class="note" id="queueHint"></p>
+<div class="note" id="qack"></div>
+</div><div class="side">
+<div class="row"><h3 id="qname"></h3><span class="pill" id="qstate"></span></div>
+<table aria-label="派单时刻"><thead><tr><th>地图</th><th>派单 / 秒</th><th>初始化后 / 秒</th><th>确认</th></tr></thead><tbody id="qsteps"></tbody></table>
+<div class="callout"><h3 id="qresult"></h3><p id="qdetail"></p></div>
+<p class="note" id="qextra"></p>
+</div></div>
+<p class="note tail">LangGraph 按固定脚本派单，混合架构和 GPTAgent 均未调用在线模型。两张地图分别启动独立仿真，交接期间沿用同一视觉时钟。未模拟真实跨区行驶。<span id="qscope"></span></p>
+</div></section>
+<section id="vision">
+<div class="head"><h2><span>03</span>同一批双摄图像，逐对检查余量</h2><small>工作站 · RTX 4090 · 8,074 对计分 · 不含 8 对预热</small></div>
+<div class="panel">
+<div class="cols"><div>
+<div class="legend"><span style="--c:#ab4b10">原调度</span><span style="--c:#006a5c">并行裁剪</span>每 32 对中的最小余量 / 毫秒</div>
+<svg class="plot" id="margins" viewBox="0 0 560 204" role="img" aria-label="最小余量，低于零为超期"></svg>
+<label class="plotLabel" for="sample">选择图对 · 可点曲线 <output id="pair"></output></label>
+<input type="range" id="sample" min="0" step="1">
+<div class="row"><span id="old" class="alert"></span><span id="new" class="ok"></span>
+<button id="tight">最紧时刻</button></div>
+<p id="latency" class="note"></p>
+</div>
+<div><h3>全场处理耗时</h3><table id="bench"><thead><tr><th>指标</th><th>原调度</th><th>并行裁剪</th></tr></thead><tbody></tbody></table>
+<p class="note" id="same"></p></div></div>
+<p class="note tail">余量指截止时刻减去交付时刻，负值表示超期。两种调度复用 5,301 对 D 场图像，以 B 场前摄节奏、估算后摄出队和 D 场传输条件重建时钟。计时来自本机，存在画面循环和样本复用。不能由一次零超期推断真机持续运行表现。</p>
+</div></section>
+<section id="d9">
+<div class="head"><h2><span>04</span>D9 左转回零后，仿真多转了多少</h2><small>原机 URDF 衍生的 SR9 · 同一段 MIT 指令 · 左为正</small></div>
+<div class="panel">
+<div class="cols"><div class="side">
+<div class="legend"><span style="--c:#006a5c">实测 IMU 积分</span><span style="--c:#ab4b10">仿真原值</span><span style="--c:#335eac">诊断分支</span>累计转角 / 度</div>
+<svg class="plot" id="angle" viewBox="0 0 560 242" role="img" aria-label="保持后实机与仿真累计转角曲线"></svg>
+<label class="plotLabel" for="frame">保持时刻 · 可点曲线 <output id="ms"></output></label>
+<input type="range" id="frame" min="0" step="1">
+<div class="row" id="readout"></div>
+<div class="controls" role="group" aria-label="角动量诊断"><button id="align">校准一次角动量</button><button id="reverse">施加反向扰动</button><button id="last">末帧</button></div>
+</div>
+<div class="side">
+<div class="callout"><h3 id="delta"></h3><p id="diagnosis"></p></div>
+<h3>双摄另取约 300 毫秒核对</h3>
+<table aria-label="按双摄各自的图像时间比较"><thead><tr><th>镜头 / 毫秒</th><th>画面</th><th>IMU</th><th>仿真</th></tr></thead><tbody id="cams"></tbody></table>
+<p class="note">表中转角单位为度。两路图像各按板端时刻加 11 毫秒估算，取第 4914 至 4917 帧，窗口包含保持前的画面。忽略平移时两路画面均更接近 IMU，允许未知平移后前摄结论随匹配方式改变。没有独立的外部定位或曝光真值。</p>
+</div></div>
+<p class="note tail">零点取四轮 MIT 共同进入零速保持、阻尼为 5 的第一包。曲线从其后首帧 IMU 开始，按滚转、俯仰修正后的航向率积分。诊断分支只在回零时改一次初始角动量，依赖同段实测值。它用于追查误差来源，未改模型参数，尚需跨场留出验证。</p>
+</div></section>
+<footer>本页只读本地核对结果，无网络请求和控制接口。图中巡检是仿真，D9 是历史实机片段与同指令仿真的对照。</footer>
+</main>
+<script type="application/json" id="payload">%%DATA%%</script>
+<script>
+'use strict';
+const data=JSON.parse(document.getElementById('payload').textContent);
+const $=id=>document.getElementById(id), set=(id,s)=>{$(id).textContent=s};
+const press=(id,on)=>$(id).setAttribute('aria-pressed',String(on));
+const seconds=t=>(t/1000).toFixed(2), signed=(x,n=3)=>(x>0?'+':'')+x.toFixed(n);
+const badge=(id,label,warn)=>{set(id,label);$(id).className='pill'+(warn?' warn':'')};
+function row(table,values,tone=''){
+  const line=table.insertRow();
+  for(const v of values) line.insertCell().textContent=v;
+  line.lastChild.className=tone;
+}
+const tags=['over','edge','fresh'], rooms=data.sites;
+let tag='over';
+const run=()=>rooms[$('site').value].runs[tag];
+for(const [id,room] of Object.entries(rooms)){
+  $('site').add(new Option(id+' · '+room.geom.label,id));
+}
+for(const key of tags){
+  const n=Object.values(rooms).filter(room=>room.runs[key].done).length;
+  $(key).querySelector('strong').textContent=n+' / 32';
+  $(key).onclick=()=>{tag=key; select(+$('time').value)};
+}
+function select(t){
+  const key=$('site').value,v=run();
+  for(const key of tags)press(key,key===tag);
+  set('mode',v.mode==='gpt'?'GPTAgent':'混合架构');
+  set('modeNote',(['V701','V707','V719','V721'].includes(key)?'仅物理对照':'离线派单名录')+
+      ' · '+(tag==='fresh'?'重测时序，未注入延迟。':'原调度时序，注入单次延迟。'));
+  const count=v.events.filter(([,ack])=>ack!==null).length;
+  set('decision',v.done?'最终返航误差 '+v.home+' 毫米':
+      v.fault!==null?seconds(v.fault)+' 秒触发'+(v.reason==='image_deadline'?'图像超期':'复核'):'最终未通过验收');
+  set('detail','全程确认 '+count+' 站，已拍待确认 '+(v.events.length-count)+' 站，未拍 '+(3-v.events.length)+' 站。'+
+      (count<v.events.length?'已拍但未确认的站点不记入完成数。':''));
+  const b=v.events[1]??[null,null];
+  for(const [id,time] of [['begin',0],['shot',b[0]],['limit',184000],['receipt',b[1]],['end',v.end]]){
+    $(id).hidden=time===null||time>v.end;
+    $(id).onclick=()=>{$('time').value=time; redraw()};
+  }
+  set('shot','站二拍照');set('receipt','站二回执');set('limit','184 秒');
+  $('time').max=v.end;$('time').value=t??v.end;
+  redraw();
+}
+function redraw(){
+  const geom=rooms[$('site').value].geom, v=run(), t=+$('time').value;
+  const stopped=v.fault!==null&&t>=v.fault;
+  set('now',seconds(t)+' / '+seconds(v.end));
+  $('stops').replaceChildren();
+  const colors=['#173b48'];
+  let n=0;
+  for(let i=0;i<3;i++){
+    const [at,ack]=v.events[i]??[null,null];
+    const photo=at!==null&&t>=at,ok=ack!==null&&t>=ack;
+    if(ok)n++;
+    row($('stops'),['站 '+(i+1),photo?seconds(at):'—',ok?seconds(ack):'—',ok?'已确认':photo?'待确认':'未拍摄'],
+        ok?'ok':photo?'alert':'');
+    colors.push(ok?'#007264':photo?'#ad4712':'#607780');
+  }
+  set('outcome','当前已确认 '+n+' / 3 站');
+  badge('state',stopped?'已转复核':t===v.end?(v.done?'已返航':'未通过'):t?'仿真进行中':'尚未起步',
+        stopped||t===v.end&&!v.done);
+  const [w,h]=geom.size;
+  $('map').setAttribute('viewBox',[-.18,-.18,w+.36,h+.36].join(' '));
+  let svg='<defs><pattern id="grid" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M1 0H0V1" stroke="#cfdddb" fill="none" stroke-width=".03"/></pattern></defs>';
+  svg+='<rect width="'+w+'" height="'+h+'" fill="url(#grid)" stroke="#97afaf" stroke-width=".06"/>';
+  for(const [x,y,b,c] of geom.boxes)svg+='<rect x="'+x+'" y="'+(h-c)+'" width="'+(b-x)+'" height="'+(c-y)+'" rx=".07" fill="#76939a" stroke="#5f7f88" stroke-width=".04"/>';
+  const i=Math.min(Math.floor(t/500),v.route.length-2), r=(t-i*500)/Math.min(v.end-i*500,500);
+  const point=v.route[i].map((x,k)=>x+(v.route[i+1][k]-x)*r);
+  function line(points,attr){
+    return '<polyline points="'+points.map(([x,y])=>x+','+(h-y)).join(' ')+'" fill="none" stroke-linecap="round" stroke-linejoin="round" '+attr+'/>';
+  }
+  svg+=line([point,...v.route.slice(i+1)],'stroke="#6b8191" stroke-dasharray=".18 .18" stroke-width=".09"');
+  svg+=line([...v.route.slice(0,i+1),point],'stroke="#006a5c" stroke-width=".12"');
+  const [x,y]=point;
+  svg+='<circle id="robot" cx="'+x+'" cy="'+(h-y)+'" r=".64" stroke="'+(stopped?'#b74107':'#224fab')+'" stroke-width=".105" fill="none"/>';
+  svg+='<circle cx="'+x+'" cy="'+(h-y)+'" r=".2" fill="#173b48" stroke="white" stroke-width=".08"/>';
+  for(const [j,[x,y]] of [geom.start,...geom.points].entries()){
+    svg+='<circle cx="'+x+'" cy="'+(h-y)+'" r=".43" fill="'+colors[j]+'" stroke="white" stroke-width=".075"/>';
+    svg+='<text x="'+x+'" y="'+(h-y+.18)+'" font-size=".51" text-anchor="middle" fill="white">'+(j||'起')+'</text>';
+  }
+  $('map').innerHTML=svg;
+}
+$('time').oninput=redraw;
+$('site').onchange=()=>select();
+$('compare').onclick=()=>{$('site').value='V702';tag='over';select(185200)};
+$('compare').click();
+
+const q=data.queues, total=Math.max(...q.map(item=>item.ticks.at(-1).end));
+function queueDetails(i){
+  const {label,ticks,result:s}=q[i], fault=s.fault_ms;
+  const noFault=fault===null;
+  q.forEach((_,j)=>press('q'+j,i===j));
+  set('qname',label+' · 确认 '+s.confirmed+' 站');
+  badge('qstate',noFault?'队列已完成':'转人工复核',!noFault);
+  $('qsteps').replaceChildren();
+  for(const v of ticks)row($('qsteps'),[v.site,seconds(v.dispatch),seconds(v.epoch),v.acks.length+' / 3']);
+  const end=ticks.at(-1).end;
+  set('qresult',noFault?seconds(end)+' 秒完成全部工单':
+      seconds(fault)+' 秒 · '+(fault>s.final_commit_ms?'计时覆盖耗尽':s.reason==='image_deadline'?'图像超期':'暂停派单'));
+  set('qdetail',noFault?'每单均已确认三站并完成返航。':
+       s.terminal_site+' 还缺 '+s.unfinished.length+' 站。'+(s.pending.length?s.pending.join('、')+' 尚未派单。':'')+
+       (s.quiet_ms===null?'':'触发后 '+s.quiet_ms+' 毫秒停稳。'));
+  $('qack').replaceChildren();
+  for(const v of ticks){
+    const p=document.createElement('p');
+    p.textContent=v.site+' · '+(v.acks.length?'回执时刻 '+v.acks.map(seconds).join('、')+' 秒':'未收到站点回执');
+    $('qack').append(p);
+  }
+  if(!noFault&&s.travel_mm!==null&&s.yaw_deg!==null){
+    const p=document.createElement('p');
+    p.textContent='触发后最大位移 '+s.travel_mm.toFixed(2)+' 毫米，最大转角 '+s.yaw_deg.toFixed(2)+'°。';
+    $('qack').append(p);
+  }
+  set('qextra','计时记录的最后交付刻度 '+seconds(s.final_commit_ms)+' 秒，实测处理 '+s.pairs.toLocaleString('zh-CN')+
+      ' 对。交接时隔离 '+s.quarantined+' 对，初始化 '+s.warm+' 对。');
+}
+for(const [i,{label,ticks,result:s}] of q.entries()){
+  const button=document.createElement('button');
+  button.id='q'+i; button.onclick=()=>queueDetails(i);
+  const bar=document.createElement('span');bar.className='strip';bar.setAttribute('aria-hidden','true');
+  function mark(t,u,color){
+    const item=document.createElement('i');
+    Object.assign(item.style,{left:100*t/total+'%',width:100*(u-t)/total+'%',minWidth:'2px',background:color});
+    bar.append(item);
+  }
+  for(const [j,v] of ticks.entries()){
+    if(v.epoch>v.dispatch)mark(v.dispatch,v.epoch,'#a4b3bd');
+    mark(v.epoch,v.end,j?'#325ca4':'#007667');
+    for(const ack of v.acks)mark(ack,ack,'#d8f7d0');
+    if(v.fault!==null)mark(v.fault,v.end,'#b34210');
+  }
+  const end=ticks.at(-1).end;
+  const title=document.createElement('span'); title.className='row';
+  const b=document.createElement('b');b.textContent=label;
+  const result=document.createElement('small');
+  result.textContent=s.fault_ms===null?'完成于 '+seconds(end)+' 秒':seconds(s.fault_ms)+' 秒转复核';
+  title.append(b,result);
+  button.append(title,bar);
+  $('queue').append(button);
+}
+set('queueHint','每行从 0 到 '+seconds(total)+' 秒。浅色竖线标出站点回执。'+(q.length<3?'本页仅有两条队列证据。':''));
+set('qscope',q.length===3?'前两组还排了第三单 V706，延长计时只计划前两单。':'两组原计划的第三单均为 V706。');
+queueDetails(q.length-1);
+
+function axes(ticks,y,width,height){
+  return ticks.map(val=>'<line x1="40" x2="'+width+'" y1="'+y(val)+'" y2="'+y(val)+'" class="grid"/>'+
+      '<text x="31" y="'+(y(val)+5)+'" text-anchor="end">'+val+'</text>').join('')+
+      '<line x1="40" x2="40" y1="12" y2="'+height+'" class="grid"/>';
+}
+function labels(ticks,pos,h){
+  return ticks.map((val,i)=>'<text x="'+pos(val)+'" y="'+h+'" text-anchor="'+
+      (i===0?'start':i===ticks.length-1?'end':'middle')+'">'+val+'</text>').join('');
+}
+function poly(points,color,extra=''){
+  return '<polyline points="'+points.join(' ')+'" fill="none" stroke="'+color+'" stroke-width="2.7" stroke-linejoin="round" '+extra+'/>';
+}
+function marker(x,h){
+  return '<line x1="'+x+'" x2="'+x+'" y1="9" y2="'+h+'" stroke="#203a47" stroke-width="1.6" stroke-dasharray="5,3"/>';
+}
+const {tests,pairs}=data.bench;
+for(const [key,label] of [['p95','P95 / 毫秒'],['maximum','最大耗时 / 毫秒'],['slack','最小余量 / 毫秒'],['alarm95','首报警 P95 / 毫秒'],['late','超期 / 对'],['early_crop','提前裁剪 / 对']]){
+  row($('bench').tBodies[0],[label,...tests.map(t=>['early_crop','late'].includes(key)?t[key]:(+t[key]/1e6).toFixed(3))]);
+}
+set('same','终判差异 '+tests[1].changes+' 项，裁剪数量差异 '+tests[1].diff_crop+' 对。首报警 P95 增加 '+
+    ((tests[1].alarm95-tests[0].alarm95)/1e6).toFixed(3)+' 毫秒。');
+const bins=[];
+for(let i=0;i<pairs.length;i+=32)bins.push([1,2].map(k=>Math.min(...pairs.slice(i,i+32).map(r=>r[k]))/1e6));
+const yMargin=v=>145-2*v;
+let bands=axes([0,20,40,60],yMargin,550,169)+labels([7,2000,4000,6000,8080],v=>40+(v-7)*510/(pairs.length-1),195);
+for(let k=0;k<2;k++)bands+=poly(bins.map((r,i)=>(40+510*i/(bins.length-1))+','+yMargin(r[k])),k?'#006a5c':'#ab4b10');
+$('sample').max=pairs.length-1;
+$('sample').oninput=()=>{
+  const i=+$('sample').value,[seq,old,now,oldLatency,newLatency]=pairs[i];
+  set('latency','本对处理耗时从 '+(oldLatency/1e6).toFixed(3)+' 毫秒变为 '+(newLatency/1e6).toFixed(3)+' 毫秒。');
+  set('pair','序号 '+seq+' · '+(i+1)+' / '+pairs.length);
+  set('old','原 '+signed(old/1e6)+' ms');set('new','新 '+signed(now/1e6)+' ms');
+  $('margins').innerHTML=bands+marker(40+510*Math.floor(i/32)/(bins.length-1),169);
+};
+$('tight').onclick=()=>{
+  $('sample').value=pairs.findIndex(r=>r[2]===+tests[1].slack);
+  $('sample').oninput();
+};
+$('tight').click();
+
+const {cams,curves}=data.brake;
+for(const c of cams)row($('cams'),[(c.camera==='video0'?'后':'前')+' '+Math.round(+c.start_ms)+' 至 '+Math.round(+c.end_ms),
+    ...[c.optic,c.real,c.sim].map(v=>(+v).toFixed(3))]);
+let branch=3;
+const yAngle=v=>209-31*v, xAngle=t=>40+(t-curves[0][0])*510/(curves.at(-1)[0]-curves[0][0]);
+function angle(){
+  press('align',branch===3);press('reverse',branch===4);
+  const a=curves[+$('frame').value];
+  set('ms',a[0].toFixed(2)+' ms');
+  $('readout').replaceChildren();
+  const colors=['','#006a5c','#ab4b10','#335eac'];
+  let chart=axes([0,2,4,6],yAngle,550,209)+labels([5,100,200,300,405],xAngle,234);
+  for(const [i,k] of [1,2,branch].entries()){
+    const label=document.createElement('span'),value=document.createElement('strong');
+    label.textContent=['实测','仿真原值',branch===3?'校准后':'反向扰动'][i];
+    value.textContent=a[k].toFixed(3)+'°';value.style.color=colors[i+1];label.append(value);
+    $('readout').append(label);
+    chart+=poly(curves.map(c=>xAngle(c[0])+','+yAngle(c[k])),colors[i+1],i===2?'stroke-dasharray="7 4"':'');
+  }
+  chart+=marker(xAngle(a[0]),209);
+  for(const [i,k] of [1,2,branch].entries()){
+    chart+='<circle cx="'+xAngle(a[0])+'" cy="'+yAngle(a[k])+'" r="4.8" fill="'+colors[i+1]+'" stroke="white" stroke-width="1.5"/>';
+  }
+  $('angle').innerHTML=chart;
+  set('delta','原仿真偏差 '+signed(a[2]-a[1],4)+'°');
+  set('diagnosis',(branch===3?'校准一次角动量':'同量反向扰动')+'后，当前偏差为 '+signed(a[branch]-a[1],4)+'°。偏差按仿真减实测计算。');
+}
+$('frame').max=curves.length-1;
+$('frame').oninput=angle;
+$('align').onclick=()=>{branch=3;angle()};
+$('reverse').onclick=()=>{branch=4;angle()};
+$('last').onclick=()=>{$('frame').value=curves.length-1;angle()};
+$('last').click();
+for(const [plot,slider] of [['margins','sample'],['angle','frame']]){
+  $(plot).onclick=e=>{
+    const x=new DOMPoint(e.clientX,e.clientY).matrixTransform($(plot).getScreenCTM().inverse()).x;
+    $(slider).value=Math.round((x-40)/510*$(slider).max);
+    $(slider).oninput();
+  };
+}
+</script>
+</html>

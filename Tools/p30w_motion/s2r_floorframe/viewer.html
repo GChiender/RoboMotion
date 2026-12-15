@@ -1,0 +1,95 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>P30W · 巡检与实机对照</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1120px;padding:2vw;background:#f1f4f6;color:#183043;font:15px/1.55 system-ui,sans-serif}section{background:white;border:1px solid #dae2e7;border-radius:15px;padding:clamp(14px,2vw,28px);margin:16px 0}small,b{color:#046d69;font-weight:650}h1,h2{line-height:1.35;margin:5px auto 9px 0}h1{font-size:clamp(23px,3vw,35px)}h2{font-size:19px}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}select{font:inherit;color:inherit;border:1px solid #bdc9d1;background:#f8fbfc;padding:6px;border-radius:6px;max-width:100%}p{margin:8px 0;color:#435c6a;font-size:14px}dl{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0 8px}dt{font-size:13px;color:#425965}dd{margin:2px 0;color:#034f55;font-size:23px;font-weight:bold;font-variant-numeric:tabular-nums}svg{width:100%;height:205px;display:block}input{width:100%;accent-color:#087871}.tic{color:#be5420}table{font-size:14px;text-align:right;border-collapse:collapse;width:100%;margin-top:18px}th,td{padding:7px 5px;border-bottom:1px solid #e6edee}th{color:#475f6e}td:first-child,th:first-child{text-align:left}#readout{font-variant-numeric:tabular-nums;background:#edf7f5;color:#084b52;border-radius:6px;padding:8px}#chart{margin-top:8px}@media(max-width:630px){body{padding:14px}dl{grid-template-columns:1fr 1fr}dd{font-size:19px}h2{width:100%}table,select{font-size:13px}th,td{padding:7px 3px}svg{height:190px}}
+
+#map{height:295px;background:#f6f9f9;border-radius:8px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:14px auto}
+#checks{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px}
+#checks img{width:100%;display:block;border-radius:6px;margin:7px auto}
+#checks div{font-size:13px;text-align:center}
+h3{margin:10px 0}
+@media(max-width:680px){.pair{grid-template-columns:1fr;gap:6px}#map{height:235px}}
+</style>
+<small>P30W-C0-HW0D3　 /　离线实验 73</small><h1>Agent 巡检与实机动作对照</h1>
+<p>34 处仿真场地　·　34 次正常完巡　·　170 次撤单停车　·　含 34 次净空丢束</p>
+<section>
+<div class="row"><h2>三站巡检与故障停车</h2><select id="site" aria-label="场地"></select><select id="mode" aria-label="触发场景"></select></div>
+<div class="pair"><svg id="map" role="img" aria-label="巡检轨迹与撤单位置"></svg><div><small id="which"></small><h3>正常工单的三个站点</h3><div id="checks"></div><p id="route"></p><p><b>━━ 正常巡检</b>　<span class="tic">━━ 故障前路径</span>　红块为新增障碍（若有），橙色矩形为请求停车时的机身。站点图来自无突入的完整对照。</p><p id="stopped"></p></div></div>
+<dl id="facts"></dl>
+<p><b>━━ 实际仿真速度</b>　<span class="tic">━━ 下发速度</span>　竖线表示当前时刻</p>
+<svg id="chart" role="img" aria-label="从请求停车起，指令和机身平移速度随时间的变化"></svg>
+<input type="range" id="seek" min="0" max="90" value="10" aria-label="停车请求后时刻">
+<div id="readout"></div>
+<p>时间零点为撤销通行的时刻。停稳要求平移速度 ≤ 0.01 m/s、偏航角速率绝对值 ≤ 0.05 rad/s，持续 500 ms。峰值为相对请求位置的最大水平偏移。未重新授权。</p>
+</section>
+<section>
+<div class="row"><h2>B 场横移究竟走了多久</h2><select id="pulse" aria-label="选择横移"></select></div>
+<div id="parts"></div><p id="note"></p>
+<p>浅色为横向指令有效时间，绿色为四轮 KD=3。阻尼切换能标出控制模式，不能推算实际地速。</p>
+<h3>同一起点，换用不同的 MIT 指令</h3>
+<table><thead><tr><th>误差</th><th>实测指令</th><th>预测指令</th><th>不重置</th></tr></thead><tbody id="swap"></tbody></table>
+<p>前三列数值均为切档后 480 ms 窗内误差。前两种从同一实测状态初始化，最后一种连续运行原仿真策略。四髋单位为 rad，轮速为 rad/s，倾角为度。</p>
+</section>
+<section>
+<div class="row"><h2>相同实测指令下的累计误差</h2><select id="group" aria-label="历史动作"></select><select id="model" aria-label="修正方法"></select><select id="lag" aria-label="起点平移"></select><select id="field" aria-label="误差"></select></div>
+<table><thead><tr><th>时间窗</th><th>原方案</th><th>选定方案</th><th>变化</th><th>超标窗</th></tr></thead><tbody id="body"></tbody></table>
+<p id="explain"></p>
+<p>各段等权。超标窗指至少一个髋的 RMSE 超过 0.02 rad。原方案为单段拟合的半量姿态修正。不同窗口长度复用相同起点。联合项使用 C 场 8 个静立前缀。B 场行走档后移 450 ms 时只剩右移窗口。各窗用实机状态初始化，不能据此判断整段自主行走精度。</p>
+</section>
+<p>合成外站观测与历史数据回放分开评估。双高度扫描按机头方向前移 40 cm，量程偏大 5 cm。净空丢束组没有障碍。图中速度来自 MuJoCo。没有硬件接口，仿真假设不能代替实机安全验证。</p>
+<script>
+const {runs,groups,rooms,compare,spans}=DATA_HERE
+const $=id=>document.getElementById(id), fill=(id,obj)=>Object.entries(obj).forEach(([k,v])=>$(id).add(new Option(v,k)))
+fill('site',Object.fromEntries(Object.values(runs).map(x=>[x.site,x.site])))
+fill('mode',{low:'20 cm 低障',drift:'低障 · 配准偏移',glare:'低障 · 丢束',empty:'净空 · 丢束',stale:'低障 · 旧帧'})
+fill('group',{walk:'B 场 · 行走档',cmd:'B 场 · 非零指令',pure:'C 场 · 纯横移',left:'C 场 · 左横移',right:'C 场 · 右横移',other:'C 场 · 其他',D:'D 场 · 转向'})
+fill('model',{mix:'姿态与坡度',body:'仅姿态',world:'仅坡度',smooth:'联合半量',mix55:'联合加轮延时',gap120:'无修正'})
+fill('lag',{'0':'原起点','150':'后移 150 ms','300':'后移 300 ms','450':'后移 450 ms'})
+const units={hip:'rad',wheel:'rad/s',leg8:'rad',tilt:'°',gyro:'rad/s'}
+fill('field',{hip:'四髋',wheel:'轮速',leg8:'其他腿轴',tilt:'竖直倾角',gyro:'陀螺'})
+$('site').value='P75';$('mode').value='low'
+function chart(){
+ const a=runs[$('site').value+$('mode').value],p=a.s,j=+$('seek').value
+ const g=rooms[a.site], [W,H]=g.size, poly=(pts,c,w)=>'<polyline fill="none" stroke="'+c+'" stroke-width="'+w+'" points="'+pts.map(v=>v.join(',')).join(' ')+'"/>'
+ const rect=([l,b,r,t],c)=>'<rect x="'+l+'" y="'+b+'" width="'+(r-l)+'" height="'+(t-b)+'" fill="'+c+'"/>'
+ const [px,py,theta]=a.pose
+ const label=(v,t)=>'<circle cx="'+v[0]+'" cy="'+(H-v[1])+'" r=".24" fill="#0a6170"/><text x="'+v[0]+'" y="'+(H-v[1]+.091)+'" font-size=".28" text-anchor="middle" fill="white">'+t+'</text>'
+ $('map').setAttribute('viewBox','-.2 -.2 '+(W+.4)+' '+(H+.4))
+ $('map').innerHTML='<g transform="translate(0 '+H+') scale(1 -1)">'+rect([0,0,W,H],'#e6eeef')+g.boxes.map(b=>rect(b,'#879ba7')).join('')+poly(g.path,'#087871',.066)+poly(g.path.slice(0,a.at+1),'#cf622a',.065)+(a.case==='empty'?'':g.extra.map(b=>rect(b,'#ce332a')).join(''))+'<rect x="-.497" y="-.308" rx=".05" width=".994" height=".616" stroke="#b54a18" fill="#f5bf89" stroke-width=".04" transform="translate('+px+' '+py+') rotate('+(theta*180/Math.PI)+')"/></g>'+g.legs.map((l,i)=>label(l.at(-1),i===3?'家':g.frames[i].k)).join('')
+ $('which').textContent=a.site+' · '+g.label+'　'+W+' × '+H+' m'
+ $('checks').innerHTML=g.frames.map(f=>'<div><img alt="站点模拟图" src="data:image/png;base64,'+f.img+'">'+f.k+' 站 · '+(f.word==='normal'?'正常':'告警')+'</div>').join('')
+ $('route').textContent='规划 '+g.distance.toFixed(1)+' m，用时 '+(g.ms/1000).toFixed(1)+' 秒，完成取证并返回起点。'
+ $('stopped').textContent=({occupied:'识别到占用',uncertain:'视野不完整',stale:'曝光时标过期'})[a.reason]+'，停稳撤单。最小间距下界 '+(+a.min_m*100).toFixed(1)+' cm。'
+ $('facts').innerHTML=Object.entries({'突入至请求':a.delay_ms+' ms','指令归零':a.zero_ms+' ms','连续停稳确认':a.confirm_ms+' ms','机身峰值偏移':(+a.peak_mm).toFixed(1)+' mm'}).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')
+ const s=$('chart'),w=s.clientWidth,h=s.clientHeight,hi=Math.max(.02,Math.ceil(50*Math.max(...p.flatMap(r=>[r[1],r[2]])))/50),x=i=>44+(w-72)*i/90,y=v=>h-25-(h-54)*v/hi
+ const text=(a,b,t)=>'<text x="'+a+'" y="'+b+'" font-size="11" fill="#536876">'+t+'</text>'
+ s.setAttribute('viewBox','0 0 '+w+' '+h)
+ s.innerHTML=text(3,13,'m/s')+[0,.5,1].map(f=>text(0,y(f*hi)+4,(f*hi).toFixed(2))+'<path d="M44 '+y(f*hi)+'H'+(w-28)+'" stroke="#ccd7de"/>').join('')+
+ [0,15,30,45,60,75,90].map(i=>text(x(i)-10,h-6,i*20)).join('')+
+ ['#c55729','#007972'].map((c,k)=>'<polyline fill="none" stroke="'+c+'" stroke-width="2" points="'+p.map((r,i)=>x(i)+','+y(r[2-k])).join(' ')+'"/>').join('')+'<path d="M'+x(j)+' 15V'+(h-24)+'" stroke="#214459" stroke-dasharray="3 3"/>'
+ const [t,c,v,m,spin]=p[j]
+ $('readout').textContent=t+' ms　指令 '+c.toFixed(3)+' m/s　机身 '+v.toFixed(3)+' m/s　偏移 '+m.toFixed(1)+' mm　偏航 '+spin.toFixed(3)+' rad/s'
+}
+function table(){
+ let g=$('group').value,arm=$('model').value,lag=$('lag').value,k=$('field').value
+ $('body').innerHTML=[40,120,240,480].map(t=>{
+  const get=(a,b)=>groups.find(z=>z.key===g&&z.arm===a&&z.shift===b&&+z.ms===t)
+  const r=get(arm,lag),before=+get('half',lag)[k],after=+r[k],delta=100*(after/before-1)
+  return '<tr><td>'+t+' ms</td><td>'+before.toFixed(4)+'</td><td>'+after.toFixed(4)+'</td><td style="color:'+(delta<=0?'#006e66':'#bf4916')+'">'+(delta>0?'+':'')+delta.toFixed(1)+'%</td><td>'+r.over+' / '+r.windows+'</td></tr>'
+ }).join('')
+ $('explain').textContent='均方根误差单位为 '+units[k]+'。负百分比表示误差下降。'
+}
+for(let k of ['mode','site','seek'])$(k).oninput=chart
+for(let k of ['group','model','field','lag'])$(k).oninput=table
+fill('pulse',Object.fromEntries(spans.map(x=>[x.clip,x.clip+(x.direction==='left'?' 左移':' 右移')])))
+$('pulse').value='B02'
+function choose(){
+ const k=$('pulse').value,r=spans.find(a=>a.clip===k),xs=compare.filter(a=>a.clip===k&&a.ms==='480')
+ $('parts').innerHTML='<div style="margin:15px 0;background:#dce7ec;height:16px;border-radius:6px;overflow:hidden"><div style="height:100%;background:#0c8475;margin-left:'+100*r.lead_ms/r.cmd_ms+'%;width:'+100*r.walk_ms/r.cmd_ms+'%"></div></div>'
+ $('note').textContent='非零指令 '+(+r.cmd_ms/1000).toFixed(2)+' s　·　切档前 '+Math.round(+r.lead_ms)+' ms　·　行走档 '+Math.round(+r.walk_ms)+' ms'
+ $('swap').innerHTML=xs.length?Object.entries({hip:'四髋',wheel:'轮速',tilt:'倾角'}).map(([f,n])=>'<tr><td>'+n+'</td>'+['raw','pred','running'].map(b=>'<td>'+Number(xs.find(q=>q.arm===b)[f]).toFixed(4)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="4">B01 行走档仅 130 ms，无法覆盖，连续策略从 B02 前启动。</td></tr>'
+}
+$('pulse').oninput=choose;choose()
+window.onresize=chart;chart();table()
+</script></html>

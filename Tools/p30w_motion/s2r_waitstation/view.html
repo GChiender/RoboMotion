@@ -1,0 +1,63 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>P30W 巡检 · 站点签收复核</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff3f5;color:#152f40;font:15px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{background:#112d40;color:white;border-bottom:4px solid #4fc4b1}main,.top{width:min(1160px,94%);margin:auto;padding:21px 0}
+h1,h2,p{margin:0}h1{font-size:clamp(22px,4vw,30px)}h2{font-size:19px;margin-bottom:10px}.top,.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:9px}
+small,.muted{font-size:13px;color:#526778}.top small{color:#a8ddd9;letter-spacing:1px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:13px}section,article{background:white;padding:20px;border:1px solid #d6e0e5;border-radius:12px}
+article{padding:13px 17px}article b{font-size:27px;display:block}section{margin-top:15px}strong,.good{color:#006d60}.bad{color:#aa3b23}button,select{font:inherit;background:#f4f7f9;color:inherit;padding:6px;border-radius:6px;border:1px solid #ccdae0;cursor:pointer}
+button[aria-pressed=true]{background:#163d54;color:white;border-color:#163d54}button:hover{border-color:#087e70}button:focus-visible,select:focus-visible{outline:3px solid #ffb638}
+#sites{display:grid;grid-template-columns:repeat(16,1fr);gap:5px;margin:10px 0 20px}#sites button{font-size:13px;font-weight:600;padding:6px 0}
+.warn{background:#fff0e7;color:#a43817}.new{background:#ddf6ef;color:#086455}
+.chart{display:grid;grid-template-columns:80px minmax(120px,1fr) 132px;gap:12px;margin:18px 0 10px;align-items:center}
+.track{position:relative;background:#eef3f6;height:19px;border-radius:3px}.track i{position:absolute;top:0;bottom:0}.hold{background:#9eafbf;left:0;border-radius:3px 0 0 3px}.pass{background:#058476}.fail{background:#cf532a}.window{border:2px solid #16354a;background:#73bdf535;top:-5px!important;bottom:-5px!important}.axis{display:flex;justify-content:space-between;color:#506375;font-size:12px}.legend{display:flex;gap:20px;flex-wrap:wrap;font-size:13px;margin:9px 0}.legend span:before{content:"";width:12px;height:12px;background:var(--c);display:inline-block;border-radius:2px;margin-right:6px}
+#note{margin-top:10px;background:#f1f6f9;padding:12px 15px;border-left:3px solid #235675;border-radius:5px}
+#frames{margin:12px 0;gap:12px}figure{margin:0}img{width:100%;aspect-ratio:16/9;image-rendering:pixelated;border-radius:4px;display:block;background:#dde8eb}figcaption{font-weight:600;font-size:14px;margin-top:4px}
+label{display:flex;align-items:center;gap:8px}input{min-width:70px;max-width:160px;accent-color:#087868}footer{margin-top:20px;color:#4b6070;font-size:13px}
+@media(max-width:820px){#sites{grid-template-columns:repeat(8,1fr)}.grid{grid-template-columns:repeat(2,1fr)}article b{font-size:22px}section{padding:15px}.chart{grid-template-columns:60px minmax(80px,1fr) 103px;gap:10px;font-size:13px}}
+@media(max-width:520px){#sites{grid-template-columns:repeat(6,1fr)}.grid{gap:6px}article{padding:9px}body{font-size:14px}.chart{grid-template-columns:36px minmax(70px,1fr) 71px;gap:6px}.axis{font-size:10px}.legend{gap:8px}label{flex-wrap:wrap}figcaption{font-size:12px}}
+</style>
+<header><div class="top"><div><small>P30W-C0-HW0D3　/　MUJOCO　/　C05_v100</small><h1>巡检签收与相机复核</h1></div><span>离线仿真　·　历史开发地图</span></div></header>
+<main><div class="grid"><article><small>完整通过 · 旧版 → 新版</small><b>29 → <span class="good">31</span> / 32</b></article>
+<article><small>实际返回起点</small><b>32 / 32</b></article><article><small>异常拒签 · 六类故障</small><b>12 / 12</b></article><article><small>三路同时假正常 · 误签</small><b class="bad">2 / 2</b></article></div>
+<section><div class="row"><h2>逐站时间线</h2><small>绿色为本轮恢复的地图，橙色为仍需复核的地图</small></div>
+<div id="sites"></div>
+<div class="row"><b id="title"></b><label>选择站点<select id="slot"><option value="0">第一站</option><option value="1" selected>第二站</option><option value="2">第三站</option></select></label></div>
+<div class="chart" id="chart"></div>
+<div class="legend"><span style="--c:#9eafbf">接单至拍照</span><span style="--c:#058476">拍照至签收</span><span style="--c:#cf532a">拍照至拒签</span><span style="--c:#16354a">接点有效窗口</span></div>
+<p class="muted">单位为毫秒，接单时为零。模拟接点需在拍照后 1320 至 1500 毫秒复核。</p>
+<div id="note" aria-live="polite"></div></section>
+<section><div class="row"><h2>K610 · 前摄右边缘</h2><label>曝光时刻 <input aria-label="曝光时刻" id="clock" type="range" min="0" max="6" value="0"><b id="stamp"></b></label></div>
+<div class="grid" id="frames"></div>
+<p>原照明下的柜体黄条导致 3 帧未知。改变照明后，原判据也会把渐变挡片判成正常。影子判据在此片段拦下了 7 帧，在 210 次完全遮挡试验里仍漏掉 60 次。</p>
+<p class="muted">图像按各次独立闭环的仿真时钟对齐，反馈分叉后视角可能不同。光源系数为模拟值。后三次对照均单独统计。</p></section>
+<footer>站点指标取自原始回执与物理轨迹。场景均由离线脚本提案，未接入真实接点或在线模型。三路同时异常时，控制器无法从这些读数中识别故障。</footer>
+</main><script>
+const [data,film]=@@DATA@@, el=id=>document.getElementById(id)
+let site='K603'
+for (const [s,r] of Object.entries(data)){
+ const b=document.createElement('button');b.textContent=s;b.className=+r.qualified?(+r.old_qualified?'':'new'):'warn'
+ b.onclick=()=>{site=s;draw()};el('sites').append(b)
+}
+function draw(){
+ const n=+el('slot').value,r=data[site],a=r.prior[n],b=r.current[n]
+ for(const button of el('sites').children)button.setAttribute('aria-pressed',button.textContent===site)
+ el('title').textContent=site+'　'+(r.provider==='gpt'?'GPTAgent':'混合架构')+'　'+(+r.qualified?'通过':'需复核')+'　返航误差 '+(+r.home_mm).toFixed(1)+' mm'
+ function bar(title,d){
+  if(!d)return '<span>'+title+'</span><div class="track"></div><small>未到达</small>'
+  const x=+d.delay_photo_ms/24,ok=+d.approved
+  return '<span>'+title+'</span><div class="track"><i class="hold" style="width:'+x+'%"></i><i class="'+(ok?'pass':'fail')+'" style="left:'+x+'%;width:'+d.delay_ms/24+'%"></i><i class="window" style="left:'+(x+55)+'%;width:7.5%"></i></div><b class="'+(ok?'good':'bad')+'">'+d.delay_total_ms+' '+(ok?'签收':'拒签')+'</b>'
+ }
+ el('chart').innerHTML=bar('旧版',a)+bar('新版',b)+'<div></div><div class="axis">'+[0,600,1200,1800,2400].map(t=>'<span>'+t+'</span>').join('')+'</div><span></span>'
+ el('note').textContent=(a?'拍照后等待时间从 '+a.delay_ms+' ms 调整为 '+b.delay_ms+' ms。':'旧版在前站停止。')+' 新版在接单后 '+b.delay_photo_ms+' ms 拍照，等待期间机身最大位移 '+(+b.drift_mm).toFixed(2)+' mm，签收位置误差 '+(+b.receipt_mm).toFixed(2)+' mm。'+(site==='K610'?' 前摄 3 帧未知导致额外停车 4.2 秒。':'')
+}
+function camera(){
+ const i=+el('clock').value
+ el('stamp').textContent=(129.3+i*.1).toFixed(1)+' s'
+ el('frames').innerHTML=film.map((strip,j)=>{
+ const [vote,png]=strip[i],name=['原照明 1.25','亮场 1.50','亮场加挡片','挡片与影子判据'][j]
+ return '<figure><img alt="'+name+'" src="data:image/png;base64,'+png+'"><figcaption>'+name+' · <span class="'+(vote||j===2?'bad':'good')+'">'+(vote?'未知':j===2?'漏检':'正常')+'</span></figcaption></figure>'
+ }).join('')
+}
+el('clock').oninput=camera;el('slot').onchange=draw;draw();camera()
+</script></html>

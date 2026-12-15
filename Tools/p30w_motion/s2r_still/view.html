@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>P30W · 巡检驻停对照</title>
+<style>
+:root{--ink:#142f40;--muted:#506876;--edge:#d3e0e3;--old:#53628a;--new:#007667;--red:#b43921;--paper:#f1f5f5;font:14px/1.55 system-ui,"Noto Sans CJK SC",sans-serif;color:var(--ink);background:var(--paper);font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}
+body,p,h1,h2,figure{margin:0}
+header{background:#112f40;color:white}
+main,.bar{width:min(1280px,94%);margin:auto}
+.bar,.top,.flex,.controls,.key,.scrub{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px}
+.bar,.top,.flex,.controls{justify-content:space-between}
+.bar{padding:13px 0;color:#c0dee3;font-size:13px}
+.bar b{color:#fff;font:700 17px ui-monospace,monospace;letter-spacing:.05em;margin-right:12px}
+main{padding:clamp(16px,2.5vw,34px) 0}
+.top{margin-bottom:20px}
+h1{font-size:clamp(23px,2.5vw,31px);line-height:1.4;letter-spacing:.015em}
+h2{font-size:18px}
+p,footer{font-size:13px;color:var(--muted)}
+.top p{margin-top:5px}
+.key{font-size:13px}
+.key span{display:inline-flex;align-items:center;gap:7px}
+.key i{width:22px;border-top:3px solid}
+.key .old i{border-top-style:dashed}
+.key .limit i{border-top:2px dotted}
+.old{color:var(--old)}
+.new{color:var(--new)}
+.limit,.exceed{color:var(--red)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+section{min-width:0;padding:clamp(14px,1.7vw,24px);background:#fff;border:1px solid var(--edge);border-radius:12px;box-shadow:0 3px 10px #172f3a05}
+label{font-size:12px;color:var(--muted)}
+select{font:600 14px ui-monospace,monospace;padding:8px 10px;background:white;color:var(--ink);border:1px solid #a9bec3;border-radius:6px;margin-left:5px;cursor:pointer}
+:focus-visible{outline:3px solid #1872ac;outline-offset:3px}
+.subtitle{margin:9px 0 16px}
+.controls{font-size:13px;padding:9px 0;border-top:1px solid var(--edge)}
+.controls b{font-weight:600}
+input{accent-color:var(--new);margin:0;cursor:pointer;vertical-align:middle}
+svg{width:100%;display:block;touch-action:pan-y;cursor:crosshair}
+svg text{fill:var(--muted);font:11.5px system-ui,"Noto Sans CJK SC",sans-serif}
+.scrub{gap:7px;background:#f1f6f6;padding:9px 11px;border-radius:6px;font-size:12px}
+.scrub input{width:100%;min-width:0;display:block;height:20px}
+output{width:100%;display:flex;gap:5px 10px;justify-content:space-between;flex-wrap:wrap;font-weight:600}
+table{margin:14px 0 12px;width:100%;border-collapse:collapse;table-layout:fixed;text-align:right}
+th,td{padding:8px 2px;border-bottom:1px solid #e6eeef;overflow-wrap:anywhere}
+th:first-child,td:first-child{width:42%;text-align:left}
+th{font-size:13px;font-weight:500;color:var(--muted)}
+td{font-weight:600}
+thead th{font-weight:700}
+thead th:first-child{font-weight:500}
+.note{padding-left:11px;border-left:3px solid #9fc8c2}
+footer{margin-top:17px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}main,.bar{max-width:690px}}
+@media(max-width:410px){section{padding:11px}.top{margin-bottom:13px}.bar{gap:3px}.flex{gap:8px}select{padding:8px 5px}td,th{font-size:12px}.scrub{padding:6px}output{gap:3px 7px}h2{font-size:16px}}
+@media print{.grid{grid-template-columns:1fr}section{break-inside:avoid}body{background:white}input{display:none!important}}
+</style>
+</head>
+<body>
+<header><div class="bar"><span><b>P30W</b>巡检实验</span><span>MuJoCo 仿真 · 无真机数据</span></div></header>
+<main>
+<div class="top">
+  <div><h1>巡检驻停对照</h1><p>分别选择地图，查看到站时的角度上界，以及后方发现目标后的残余运动。</p></div>
+  <div class="key" aria-label="图例"><span class="old"><i></i>原版</span><span class="new"><i></i>候选</span><span class="limit"><i></i>限值</span></div>
+</div>
+<div class="grid">
+<section>
+  <div class="flex"><h2>到站角度上界</h2><label>地图<select id="angle"></select></label></div>
+  <div id="angles"></div>
+</section>
+<section>
+  <div class="flex"><h2>后向避让与静止</h2><label>地图<select id="rear"></select></label></div>
+  <div id="trace"></div>
+</section>
+</div>
+<footer>仅用于离线仿真复核。每张图的时间起点独立，曲线仅覆盖已记录区间。此页不能控制机器人，也不表示已通过真机验收。</footer>
+</main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+'use strict';
+(()=>{
+const data=JSON.parse(document.getElementById('data').textContent);
+const $=id=>document.getElementById(id);
+const phases=['old','new'], names=['原版','候选'];
+const fmt=(n,d)=>Number.isFinite(n)?n.toFixed(d):'—';
+const ns='http://www.w3.org/2000/svg';
+function shape(root,kind,attrs,text){
+  const node=document.createElementNS(ns,kind);
+  for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);
+  if(text!==undefined)node.textContent=text;
+  root.append(node);
+  return node;
+}
+function metric(label,values,d=0,limit=Infinity){
+  return '<tr><th scope="row">'+label+'</th>'+values.map(v=>'<td class="'+(v>limit?'exceed':'')+'">'+fmt(v,d)+'</td>').join('')+'</tr>';
+}
+function table(rows){
+  return '<table><thead><tr><th scope="col">指标</th><th class="old" scope="col">原版</th><th class="new" scope="col">候选</th></tr></thead><tbody>'+rows+'</tbody></table>';
+}
+function pair(rows,site){
+  return phases.map(key=>rows.find(r=>r.site===site && r.phase===key));
+}
+function plot(box,pair,angle,after=false){
+  const isStation=angle && pair[0].site==='W105';
+  const series=pair.map(r=>r.points.filter(p=>!after || p[0]>=r.quiet_ms+200));
+  const range=box.querySelector('input[type=range]'),out=box.querySelector('output'),svg=box.querySelector('svg');
+  const rows=series.map(row=>new Map(row));
+  const times=[...new Set(series.flat().map(p=>p[0]))].sort((a,b)=>a-b);
+  const limit=angle?5:10,unit=angle?'°':' mm/s';
+  const xs=times,ys=series.flat().map(p=>p[1]);
+  const w=Math.max(svg.clientWidth,200),h=246,l=41,r=w-14,t=14,b=h-47;
+  const lo=xs[0],hi=xs.at(-1);
+  const floor=Math.min(...ys,limit),peak=Math.max(...ys,limit);
+  const margin=Math.max((peak-floor)*.11,angle ? .04 : 1);
+  const bot=angle?Math.max(0,floor-margin):0,top=peak+margin;
+  const x=v=>l+9+(v-lo)/Math.max(1,hi-lo)*(r-l-18);
+  const y=v=>b-(v-bot)/(top-bot)*(b-t);
+  svg.replaceChildren();
+  svg.setAttribute('viewBox','0 0 '+w+' '+h);
+  const line=(x1,y1,x2,y2,stroke,extra={})=>shape(svg,'line',{x1,y1,x2,y2,stroke,...extra});
+  const text=(px,py,value,anchor='middle',extra={})=>shape(svg,'text',{x:px,y:py,'text-anchor':anchor,...extra},value);
+  shape(svg,'rect',{x:l,y:t,width:r-l,height:y(limit)-t,fill:'#fff3ed'});
+  const step0=(top-bot)/5,ten=Math.pow(10,Math.floor(Math.log10(step0)));
+  const step=[1,2,2.5,5,10].find(v=>v*ten>=step0)*ten;
+  for(let i=Math.ceil(bot/step);i*step<=top;i++){
+    const v=i*step;
+    if(Math.abs(y(v)-y(limit))<16)continue;
+    line(l,y(v),r,y(v),'#e1e9eb');
+    text(l-6,y(v)+4,String(+v.toFixed(3)),'end');
+  }
+  line(l,y(limit),r,y(limit),'var(--red)',{'stroke-dasharray':'3 4','stroke-width':1.5});
+  text(l-6,y(limit)+4,limit,'end',{style:'fill:var(--red);font-weight:bold'});
+  line(l,b,r,b,'#a9bec4');
+  const n=Math.min(isStation?2:w<380?4:6,xs.length);
+  for(let i=0;i<n;i++){
+    const a=xs[Math.round(i*(xs.length-1)/Math.max(1,n-1))];
+    text(x(a),b+18,a,i===n-1?'end':'middle');
+  }
+  text((l+r)/2,h-5,angle?'距指令归零的时间 (ms)':'距首次发现的时间 (ms)');
+  series.forEach((pts,i)=>{
+    const color='var(--'+phases[i]+')';
+    if(!angle && !after){
+      const confirm=pair[i].quiet_ms+200;
+      if(confirm>=lo && confirm<=hi){
+        line(x(confirm),t,x(confirm),b,color,{'stroke-opacity':.65,'stroke-dasharray':i?'3 3':'6 4'});
+        shape(svg,'circle',{cx:x(confirm),cy:b-i*6,r:3.1,fill:color});
+      }
+    }
+    if(!isStation){
+      shape(svg,'polyline',{points:pts.map(([a,v])=>x(a)+','+y(v)).join(' '),fill:'none',stroke:color,
+        'stroke-width':i?2.3:2,'stroke-dasharray':i?'none':'6 4','stroke-linejoin':'round'});
+    }
+    if(angle)for(const [a,v] of pts){
+      shape(svg,'circle',{cx:x(a),cy:y(v),r:isStation?(i?4:6):2.4,fill:i?color:'#fff',stroke:color,'stroke-width':1.8});
+    }
+  });
+  const cursor=line(0,t,0,b,'#173e50',{'stroke-opacity':.58});
+  const dots=phases.map(key=>shape(svg,'circle',{r:4,stroke:'#fff','stroke-width':1.5,fill:'var(--'+key+')'}));
+  function read(index){
+    const a=times[index];
+    range.value=index;
+    cursor.setAttribute('x1',x(a));cursor.setAttribute('x2',x(a));
+    out.replaceChildren();
+    const stamp=document.createElement('span');
+    stamp.textContent=a+' ms';
+    out.append(stamp);
+    rows.forEach((row,i)=>{
+      const value=row.get(a);
+      dots[i].setAttribute('display',row.has(a)?'inline':'none');
+      if(row.has(a)){
+        dots[i].setAttribute('cx',x(a));dots[i].setAttribute('cy',y(value));
+      }
+      const span=document.createElement('span');
+      span.className=phases[i];
+      span.textContent=names[i]+' '+(row.has(a)?fmt(value,angle?4:2)+unit:'—');
+      out.append(span);
+    });
+    range.setAttribute('aria-valuetext',Array.from(out.children,e=>e.textContent).join('，'));
+  }
+  range.max=times.length-1;
+  range.oninput=()=>read(+range.value);
+  const inspect=event=>{
+    const pixel=event.clientX-svg.getBoundingClientRect().left;
+    let nearest=0;
+    for(let i=1;i<times.length;i++)if(Math.abs(x(times[i])-pixel)<Math.abs(x(times[nearest])-pixel))nearest=i;
+    read(nearest);
+  };
+  svg.onpointerdown=inspect;
+  svg.onpointermove=e=>{if(e.pointerType==='mouse')inspect(e)};
+  const peakTime=series[0].reduce((a,p)=>p[1]>a[1]?p:a)[0];
+  read(times.indexOf(peakTime));
+}
+function figure(title){
+  return '<figure><svg role="img" aria-label="'+title+'" height="246"></svg><div class="scrub"><output></output><input type="range" min="0" step="1" aria-label="逐点查看'+title+'"></div></figure>';
+}
+function angles(){
+  const box=$('angles'),site=$('angle').value,p=pair(data.angles,site);
+  const station=site==='W105';
+  const summary=station?'第 23 步到点和第 24 步签收复核时，相对第三站目标的绝对角度上界。':'回程途经点驻停期间，相对归零后 20 ms 锚点的转角上界。';
+  const values=p.map(v=>v.value);
+  let rows=metric('最高上界 (°)',values,5,5)+metric('剩余余量 (°)',values.map(v=>5-v),5);
+  if(station){
+    rows+=metric('到点 (°)',p.map(v=>v.points[0][1]),5,5)+metric('签收复核 (°)',p.map(v=>v.points[1][1]),5,5);
+  }else{
+    rows+=metric('峰值时刻 (ms)',p.map(v=>v.points.reduce((a,b)=>a[1]<b[1]?b:a)[0]))
+      +metric('监视点数',p.map(v=>v.points.length));
+  }
+  box.innerHTML='<p class="subtitle">'+summary+'</p><div class="controls"><b>角度上界 (°)</b><span class="limit">限值 5°</span></div>'+
+    figure(site+' 角度上界')+table(rows)+'<p class="note">上界已包含估计的不确定性。剩余余量为限值减去最高上界，负值表示超限。'+
+    (station?'两个点对应不同复核动作，点间没有连续测量。':'两版的监视结束时刻可能不同，缺少的读数以空缺显示。')+'</p>';
+  plot(box,p,true);
+}
+function rear(){
+  const box=$('trace'),site=$('rear').value,p=pair(data.rear,site);
+  const rows=metric('静止窗起点 (ms)',p.map(v=>v.quiet_ms))+
+    metric('静止确认 (ms)',p.map(v=>v.quiet_ms+200))+
+    metric('净移 (mm)',p.map(v=>v.shift_mm),3)+
+    metric('平动峰值 (mm/s)',p.map(v=>v.after_peak),3,10)+
+    metric('超限区间数',p.map(v=>v.bins),0,0);
+  box.innerHTML='<p class="subtitle">命令归零后每 20 ms 的平动速度峰值。竖虚线标出各版首次确认静止的时刻。</p>'+
+    '<div class="controls"><b>平动速度 (mm/s)</b><span class="limit">限值 10 mm/s</span><label><input type="checkbox" id="after"> 仅确认后</label></div>'+
+    figure(site+' 后向平动速度')+table(rows)+
+    '<p class="note">静止窗连续 200 ms 满足平动速度 ≤ 10 mm/s、合角速度 ≤ 0.05 rad/s。确认后至重启前统计净移、平动峰值及超限区间。任一速度超限即计一次，同一 20 ms 内不重复计数。</p>';
+  $('after').onchange=()=>plot(box,p,false,$('after').checked);
+  plot(box,p,false);
+}
+for(const [id,rows,render] of [['angle',data.angles,angles],['rear',data.rear,rear]]){
+  for(const site of [...new Set(rows.map(row=>row.site))].sort())$(id).add(new Option(site,site));
+  $(id).onchange=render;
+  render();
+}
+let width=document.documentElement.clientWidth;
+window.addEventListener('resize',()=>{
+  if(width===document.documentElement.clientWidth)return;
+  width=document.documentElement.clientWidth;
+  plot($('angles'),pair(data.angles,$('angle').value),true);
+  plot($('trace'),pair(data.rear,$('rear').value),false,$('after').checked);
+});
+})();
+</script>
+</body>
+</html>

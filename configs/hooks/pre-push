@@ -1,0 +1,40 @@
+#!/bin/sh
+# Local append-only safeguard. Only inspect the two endpoint trees, never contact a remote.
+export GIT_ALLOW_PROTOCOL='' GIT_NO_LAZY_FETCH=1 GIT_NO_REPLACE_OBJECTS=1
+
+deny() {
+    printf 'RoboDog 拒绝推送，%s\n' "$1" >&2
+    exit 1
+}
+
+while IFS=' ' read -r local_ref local_oid remote_ref remote_oid extra
+do
+    case "${#local_oid}:${#remote_oid}" in
+        40:40|64:64) ;;
+        *) deny '无法识别推送对象。' ;;
+    esac
+    case "$local_oid$remote_oid" in
+        *[!0-9a-fA-F]*) deny '无效对象 ID。' ;;
+    esac
+    [ -n "$remote_ref" ] && [ -z "$extra" ] || deny '无法识别引用更新。'
+    [ "$local_ref" != '(delete)' ] || deny "禁止删除远端引用 $remote_ref。"
+    case "$local_oid" in
+        *[!0]*) ;;
+        *) deny "禁止删除远端引用 $remote_ref。" ;;
+    esac
+    case "$remote_oid" in
+        *[!0]*) ;;
+        *) continue ;;  # A new reference has no existing tree to protect.
+    esac
+
+    # Disable rename detection so a move cannot silently remove the original path.
+    git diff-tree -r --quiet --exit-code --no-renames --diff-filter=D \
+        --no-ext-diff --no-textconv --ignore-submodules=none \
+        "$remote_oid^{tree}" "$local_oid^{tree}" --
+    case "$?" in
+        0) ;;
+        1) deny "$remote_ref 的最终差异含删除或改名。请保留原路径后重试。" ;;
+        *) deny "无法比较 $remote_ref 的两端文件树。请先核对本地基线对象。" ;;
+    esac
+done
+exit 0

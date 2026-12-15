@@ -1,0 +1,516 @@
+#!/usr/bin/python3 -B
+"""P30W read-only motion session launcher."""
+
+import argparse
+from contextlib import contextmanager
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+
+HERE = Path(__file__).resolve().parent
+CONFIG = Path.home() / ".config/robodog-lab/p30w-motion.json"
+DEFAULT_SDK = Path.home() / ".cache/p30-walk-capture/x86-debebd3dafed3d10aaba2ba9"
+DEFAULT_SIM = Path.home() / "miniconda3/envs/p30-sim2sim/bin/python"
+BOOT = Path("/proc/sys/kernel/random/boot_id")
+
+
+def read(path):
+    return json.loads(path.read_text())
+
+
+def load_settings():
+    path = Path(os.environ.get("P30W_MOTION_CONFIG", CONFIG))
+    return read(path) if path.is_file() else {}
+
+
+def environment():
+    env = os.environ.copy()
+    sdk = Path(env.get("P30_SDK", DEFAULT_SDK)).expanduser()
+    env["P30_SDK"] = str(sdk)
+    env["PYTHONPATH"] = str(sdk)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    return env
+
+
+def model(args, cfg):
+    candidate = args.urdf or os.environ.get("P30_URDF") or cfg.get("urdf")
+    if not candidate or not Path(candidate).expanduser().is_file():
+        raise ValueError("请通过 --urdf、P30_URDF 或本机配置指定 P30W URDF")
+    return Path(candidate).expanduser().resolve()
+
+
+def sim_python():
+    return os.environ.get("P30_SIM_PYTHON", str(DEFAULT_SIM))
+
+
+def doctor(args):
+    from tunnel import validate_settings
+
+    cfg = load_settings()
+    validate_settings(cfg)
+    urdf = model(args, cfg)
+    subprocess.run(
+        ["/usr/bin/python3", "-B", "-c", "import zenoh, numpy, latentos.codec, pexpect, matplotlib"],
+        check=True,
+        env=environment(),
+    )
+    subprocess.run([sim_python(), "-B", "-c", "import mujoco,numpy"], check=True)
+    for name in [
+        "capture.py",
+        "prepare.py",
+        "replay.py",
+        "command_events.py",
+        "command_analysis.py",
+        "dynamics.py",
+        "joint_response.py",
+        "calibration_fit.py",
+        "calibration_refined.py",
+        "field_report.py",
+        "calibration_sessions.py",
+        "calibration_report.py",
+        "cross_calibration.py",
+    ]:
+        if not (HERE / name).is_file():
+            raise ValueError(f"缺少 {name}")
+    subprocess.run(
+        [sim_python(), "-B", str(HERE / "dynamics.py"), "--urdf", str(urdf), "--check-model"],
+        env=environment(),
+        stdout=subprocess.DEVNULL,
+        check=True,
+    )
+    print("本机依赖、只读隧道配置和 URDF 已就绪。")
+    print("URDF SHA-256", hashlib.sha256(urdf.read_bytes()).hexdigest())
+    iface = Path("/sys/class/net") / cfg["interface"]
+    print(
+        "现场网口",
+        cfg["interface"],
+        (iface / "operstate").read_text().strip() if iface.exists() else "未找到",
+    )
+
+
+def timestamp(event):
+    return {"event": event, "host_unix_ns": time.time_ns(), "host_mono_ns": time.monotonic_ns()}
+
+
+def append(path, row):
+    with path.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+
+
+@contextmanager
+def marker_lock(session):
+    with (session / "marker.lock").open("a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
+def action_pairs(session):
+    log = session / "markers.jsonl"
+    pairs = {}
+    if log.exists():
+        for line in log.read_text().splitlines():
+            row = json.loads(line)
+            name, stamp = row["name"], row["host_mono_ns"]
+            if row["event"] == "start" and name not in pairs:
+                pairs[name] = [stamp, None]
+            elif (
+                row["event"] == "end" and name in pairs and pairs[name][1] is None and stamp > pairs[name][0]
+            ):
+                pairs[name][1] = stamp
+            else:
+                raise ValueError("动作标记顺序异常，请核对 markers.jsonl")
+    return pairs
+
+
+def mark(args):
+    session = args.session.resolve()
+    if not re.fullmatch(r"[\w-]{1,64}", args.name) or args.name == "whole":
+        raise ValueError("名称用 1 至 64 个中文、字母、数字、下划线或短横线，whole 为保留名")
+    meta = read(session / "session.json")
+    if meta["boot_id"] != BOOT.read_text().strip():
+        raise ValueError("采集工作站已重新启动，单调时间不属于本次采集")
+    with marker_lock(session):
+        with (session / "record.lock").open("r") as owner:
+            try:
+                fcntl.flock(owner, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                pass
+            else:
+                raise ValueError("采集进程已退出")
+        status = read(session / "capture.json")
+        if status["state"] != "recording" or (args.event == "start" and not status["ready"]):
+            raise ValueError("开始动作前请等待 READY，结束标记须在录制期间执行")
+        pairs = action_pairs(session)
+        if args.event == "start":
+            if args.name in pairs or any(b is None for _, b in pairs.values()):
+                raise ValueError("有未结束的动作或已使用此名称")
+        elif args.name not in pairs or pairs[args.name][1] is not None:
+            raise ValueError("没有对应的未结束动作")
+        row = timestamp(args.event)
+        row["name"] = args.name
+        append(session / "markers.jsonl", row)
+    print(args.event, args.name, row["host_mono_ns"])
+
+
+def closed_session(args):
+    session = args.session.expanduser().resolve()
+    for which in ("record.lock", "capture-writer.lock"):
+        if not (session / which).is_file():
+            continue
+        with (session / which).open("r") as owner:
+            try:
+                fcntl.flock(owner, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise ValueError("采集尚在进行，请等待录制收尾") from None
+    if (
+        (session / "capture.json").exists()
+        and read(session / "capture.json")["state"] == "recording"
+        and not args.recover_closed
+    ):
+        raise ValueError("录制异常结束，可用 compare --recover-closed 恢复已关闭的分段")
+    cfg = load_settings()
+    meta = read(session / "session.json") if (session / "session.json").is_file() else {}
+    explicit_urdf = args.urdf is not None
+    source = argparse.Namespace(urdf=meta.get("urdf")) if not explicit_urdf and meta.get("urdf") else args
+    urdf = model(source, cfg)
+    model_hash = hashlib.sha256(urdf.read_bytes()).hexdigest()
+    if not explicit_urdf and meta.get("urdf_sha256", model_hash) != model_hash:
+        raise ValueError("URDF 文件与采集时的指纹不同，核对后可用 --urdf 显式指定回放模型")
+    return session, meta, urdf, model_hash
+
+
+def compare(args):
+    session, meta, urdf, model_hash = closed_session(args)
+    if getattr(args, "command_events", False):
+        return compare_command_events(args, session, meta, urdf, model_hash)
+    with marker_lock(session):
+        pairs = action_pairs(session)
+    if args.whole or not pairs and not args.action:
+        pairs = {"whole": (None, None)}
+    elif args.action:
+        if args.action not in pairs:
+            raise ValueError("没有该动作标记")
+        pairs = {args.action: pairs[args.action]}
+    pending = [label for label, span in pairs.items() if span[1] is None and label != "whole"]
+    completed = [(label, span) for label, span in pairs.items() if label not in pending]
+    out = (args.out or session / "analysis").resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    no_feedback = []
+    for label, (start, end) in completed:
+        if not re.fullmatch(r"[\w-]{1,64}", label):
+            raise ValueError("动作名含非法字符")
+        final = out / label
+        if final.exists():
+            raise FileExistsError(f"{final} 已存在，重算请用 --out 指定另一目录")
+        with tempfile.TemporaryDirectory(dir=out, prefix=".processing-") as scratch:
+            stage = Path(scratch) / "action"
+            stage.mkdir()
+            cmd = ["/usr/bin/python3", "-B", str(HERE / "prepare.py"), str(session), str(stage / "data")]
+            if args.recover_closed:
+                cmd.append("--recover-closed")
+            if start is not None:
+                cmd += ["--start-ns", str(start), "--end-ns", str(end)]
+            subprocess.run(cmd, env=environment(), check=True)
+            has_feedback = bool(read(stage / "data/summary.json")["joint_frames"])
+            if has_feedback:
+                subprocess.run(
+                    [
+                        sim_python(),
+                        "-B",
+                        str(HERE / "replay.py"),
+                        str(stage / "data"),
+                        str(stage / "urdf"),
+                        "--urdf",
+                        str(urdf),
+                    ],
+                    check=True,
+                )
+            else:
+                no_feedback.append(label)
+            action = dict(
+                action=label,
+                start_mono_ns=start,
+                end_mono_ns=end,
+                boundary="[start,end)",
+                session=str(session),
+                capture_urdf_sha256=meta.get("urdf_sha256"),
+                replay_urdf_sha256=model_hash if has_feedback else None,
+                status="replayed" if has_feedback else "no_joint_feedback",
+            )
+            (stage / "action.json").write_text(json.dumps(action, ensure_ascii=False, indent=2) + "\n")
+            stage.rename(final)
+        print(
+            "动作数据与 URDF 对照已保存到" if has_feedback else "动作全程缺少关节反馈，断流记录已保存到",
+            final,
+            flush=True,
+        )
+    if no_feedback:
+        print("无反馈动作见 data/gaps.jsonl：" + ", ".join(no_feedback), file=sys.stderr)
+    if pending:
+        raise ValueError(
+            "缺少结束标记，已保留原始数据：" + ", ".join(pending) + "。可用 compare --whole 检查完整实录。"
+        )
+
+    return 2 if no_feedback else 0
+
+
+def event_options(args):
+    return {key: getattr(args, key) for key in ("pre_ms", "post_ms", "group_ms")}
+
+
+def compare_command_events(args, session, meta, urdf, model_hash, prepared=None):
+    from command_analysis import analyze
+    from prepare import prepare
+
+    output = (args.out or session / "command_events").resolve()
+    if output.exists():
+        raise FileExistsError(f"{output} 已存在，重算请用 --out 指定新目录")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output.parent, prefix=".command-timeline-") as temp:
+        if prepared is None:
+            prepared = Path(temp) / "data"
+            prepare(session, prepared, recover_closed=args.recover_closed, journal_only=True)
+        return analyze(
+            session,
+            prepared,
+            output,
+            urdf,
+            model_hash,
+            meta.get("urdf_sha256"),
+            sim_python(),
+            environment(),
+            event_options(args),
+        )
+
+
+def cross_run(urdf, out, holdout, *, train=(), profile=None, previous=False):
+    cmd = [sim_python(), "-B", str(HERE / "cross_calibration.py"), "--urdf", str(urdf), "--out", str(out)]
+    for path in holdout:
+        cmd += ["--holdout", str(path.expanduser())]
+    for path in train:
+        cmd += ["--train", str(path.expanduser())]
+    if profile:
+        cmd += ["--profile", str(profile.expanduser())]
+    if previous:
+        cmd.append("--prior-siblings")
+    return subprocess.run(cmd).returncode
+
+
+def cross_command(args):
+    return cross_run(model(args, load_settings()), args.out, args.holdout,
+                     train=getattr(args, "train", ()), profile=getattr(args, "profile", None))
+
+
+def record(args):
+    import signal
+    import tunnel
+
+    session = args.session.expanduser().resolve()
+    if args.profile and not args.profile.expanduser().is_file():
+        raise ValueError(f"找不到标定文件 {args.profile}")
+    if session.exists():
+        raise FileExistsError(f"请选择新的采集目录：{session}")
+    cfg = load_settings()
+    if not args.endpoint:
+        tunnel.validate_settings(cfg)
+    urdf = model(args, cfg)
+    if args.seconds < 0:
+        raise ValueError("--seconds 必须大于等于零")
+    profile_bytes = None
+    if args.profile:
+        profile_bytes = args.profile.expanduser().read_bytes()
+        # Check exactly the bytes we will keep with the recording, before connecting to the board.
+        with tempfile.NamedTemporaryFile() as snapshot:
+            snapshot.write(profile_bytes)
+            snapshot.flush()
+            kind = "external" if args.endpoint else "real"
+            device = "external-unverified" if args.endpoint else cfg["device_name"]
+            subprocess.run([sim_python(), "-B", str(HERE / "cross_calibration.py"), "--urdf", str(urdf),
+                            "--profile", snapshot.name, "--check-for-record", kind, "--device", device], check=True)
+    env = environment()
+    imports = "import zenoh" if args.capture_only else "import zenoh,latentos.codec,numpy"
+    subprocess.run(["/usr/bin/python3", "-B", "-c", imports], check=True, env=env)
+    session.mkdir(parents=True, mode=0o700)
+    with (session / "record.lock").open("x") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        meta = timestamp("session_start")
+        meta.update(
+            boot_id=BOOT.read_text().strip(),
+            capture_id=uuid.uuid4().hex,
+            source_kind="external" if args.endpoint else "real",
+            device=cfg.get("device_name") if not args.endpoint else None,
+            transport="external_loopback" if args.endpoint else "pinned_ssh",
+            urdf=str(urdf),
+            urdf_sha256=hashlib.sha256(urdf.read_bytes()).hexdigest(),
+            command_events=event_options(args),
+        )
+        if args.capture_only:
+            meta["capture_only"] = True
+        if profile_bytes is not None:
+            args.profile = session / "frozen-input.json"
+            with args.profile.open("xb") as f:
+                f.write(profile_bytes)
+            meta["frozen_input_sha256"] = hashlib.sha256(profile_bytes).hexdigest()
+        with (session / "session.json").open("x") as f:
+            json.dump(meta, f, ensure_ascii=False, indent=2)
+
+        def launch(endpoint):
+            return subprocess.Popen(
+                [
+                    "/usr/bin/python3",
+                    "-B",
+                    str(HERE / "capture.py"),
+                    str(session),
+                    "--endpoint",
+                    endpoint,
+                    "--seconds",
+                    str(args.seconds),
+                    "--parent-pid",
+                    str(os.getpid()),
+                ],
+                env=env,
+                start_new_session=True,
+            )
+
+        print("会话目录", session, flush=True)
+        if args.endpoint:
+            child = launch(args.endpoint)
+
+            def stop(*_):
+                if child.poll() is None:
+                    child.send_signal(signal.SIGINT)
+
+            saved = {s: signal.signal(s, stop) for s in (signal.SIGINT, signal.SIGTERM)}
+            try:
+                code = child.wait()
+            finally:
+                stop()
+                child.wait()
+                for s, h in saved.items():
+                    signal.signal(s, h)
+        else:
+            code = tunnel.record(
+                cfg, session, args, launch, lambda kind: append(session / "tunnel.jsonl", timestamp(kind))
+            )
+    if args.capture_only:
+        print("本次只采集，不分析本场或历史场次。", flush=True)
+        return code
+
+    def validate_recording():
+        return cross_run(urdf, session / "calibration", [session], profile=args.profile,
+                         previous=args.profile is None)
+
+    if any((session / "raw").glob("*.jsonl.gz")):
+        opts = argparse.Namespace(
+            session=session,
+            out=None,
+            action=None,
+            whole=False,
+            urdf=None,
+            recover_closed=False,
+            **event_options(args),
+        )
+        # Automatic windows cover the entire session even when manual markers are incomplete.
+        timeline = None
+        try:
+            if not (session / "markers.jsonl").is_file():
+                legacy_code = compare(opts)
+                timeline = session / "analysis/whole/data"
+                code = code or legacy_code
+        finally:
+            auto_code = compare_command_events(opts, *closed_session(opts), prepared=timeline)
+            code = code or auto_code
+            score_code = validate_recording()
+            code = code or score_code
+        if (session / "markers.jsonl").is_file():
+            legacy_code = compare(opts)
+            code = code or legacy_code
+    elif (session / "capture.json").is_file():
+        score_code = validate_recording()
+        code = code or score_code
+    if code:
+        print("采集状态需复核，请查看 capture.json、events.jsonl 及动作的 gaps.jsonl。", file=sys.stderr)
+    return code
+
+
+def main():
+    parser = argparse.ArgumentParser(description="P30W 只读动作采集与离线 URDF 回放")
+    sub = parser.add_subparsers(dest="command", required=True)
+    doc = sub.add_parser("doctor", help="检查本机 SDK、仿真环境、配置与网口")
+    doc.add_argument("--urdf", type=Path)
+    rec = sub.add_parser("record", help="录制，Ctrl+C 收尾后默认自动生成回放")
+    rec.add_argument("session", type=Path)
+    rec.add_argument("--seconds", type=int, default=0)
+    rec.add_argument("--endpoint", help="手工指定已经核验的本机 Zenoh 隧道，如 127.0.0.1:17447")
+    rec.add_argument("--urdf", type=Path)
+    rec.add_argument("--profile", type=Path, help="录制收尾时用双方案 profiles.json 或旧版 profile.json 验证本场")
+    rec.add_argument("--capture-only", action="store_true", help="只采集，不自动解码、回放、拟合或评分，与 --profile 互斥")
+    mk = sub.add_parser("mark", help="在当前工作站标记本次动作边界")
+    mk.add_argument("session", type=Path)
+    mk.add_argument("event", choices=("start", "end"))
+    mk.add_argument("name")
+    cmp = sub.add_parser("compare", help="用已关闭的本地实录重新生成同段回放")
+    cmp.add_argument("session", type=Path)
+    choice = cmp.add_mutually_exclusive_group()
+    choice.add_argument("--action")
+    choice.add_argument("--whole", action="store_true")
+    choice.add_argument(
+        "--command-events", action="store_true", help="截取 MIT 变化窗口并计算实测响应和动力学对照"
+    )
+    cmp.add_argument("--out", type=Path, help="新输出的父目录")
+    cmp.add_argument("--urdf", type=Path)
+    cmp.add_argument("--recover-closed", action="store_true", help="异常退出后仅恢复已关闭分段，末尾单独标记")
+    fit = sub.add_parser("calibrate", help="用独立场次标定参数，并在留出场次与原厂模型比较")
+    fit.add_argument("--train", type=Path, action="append", required=True, help="训练场次，可重复")
+    fit.add_argument("--validate", dest="holdout", type=Path, action="append", required=True, help="留出场次，可重复")
+    val = sub.add_parser("validate", help="使用冻结模型验证新场次")
+    val.add_argument("--profile", type=Path, required=True, help="双方案 profiles.json 或旧版 profile.json")
+    val.add_argument("--session", dest="holdout", type=Path, action="append", required=True, help="留出场次，可重复")
+    for command in (fit, val):
+        command.add_argument("--urdf", type=Path)
+        command.add_argument("--out", type=Path, required=True, help="新的结果目录")
+    for command in (rec, cmp):
+        command.add_argument("--pre-ms", type=int, default=None, help="自动窗口的变化前余量，默认 1000 ms")
+        command.add_argument("--post-ms", type=int, default=None, help="自动窗口的变化后余量，默认 1500 ms")
+        command.add_argument("--group-ms", type=int, default=None, help="相邻变化归入同组的间隔，默认 100 ms")
+    args = parser.parse_args()
+    if args.command == "record" and args.capture_only and args.profile:
+        parser.error("--capture-only 与 --profile 不能同时使用")
+    if args.command in ("record", "compare"):
+        setting = {}
+        if args.command == "compare":
+            if not args.command_events and any(v is not None for v in event_options(args).values()):
+                parser.error("窗口参数须与 compare --command-events 一起使用")
+            saved = args.session.expanduser() / "session.json"
+            if args.command_events and saved.is_file():
+                setting = read(saved).get("command_events", {})
+        for key, default in dict(pre_ms=1000, post_ms=1500, group_ms=100).items():
+            value = getattr(args, key)
+            value = setting.get(key, default) if value is None else value
+            if type(value) is not int or value <= 0:
+                parser.error(f"--{key.replace('_', '-')} 须为正整数")
+            if key in ("pre_ms", "post_ms") and value > 60_000:
+                parser.error(f"--{key.replace('_', '-')} 单侧最多 60000 ms，整场原始录制不受此限制")
+            setattr(args, key, value)
+    os.umask(0o077)
+    return {"doctor": doctor, "record": record, "mark": mark, "compare": compare,
+            "calibrate": cross_command, "validate": cross_command}[args.command](args)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main() or 0)
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except (ValueError, OSError, RuntimeError, subprocess.CalledProcessError, KeyError) as exc:
+        sys.exit(f"未完成：{exc}")
