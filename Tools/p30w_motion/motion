@@ -446,6 +446,17 @@ def record(args):
 def main():
     parser = argparse.ArgumentParser(description="P30W 只读动作采集与离线 URDF 回放")
     sub = parser.add_subparsers(dest="command", required=True)
+    handover = sub.add_parser("handover", help="离线回放 SDK 和手柄的动态速度仲裁，不连接机器狗")
+    handover.add_argument("--replay", required=True, type=Path, help="同一单调时钟的候选速度 JSONL")
+    stop = sub.add_parser("link-stop", help="本地验证失联锁停与确认恢复，不连接主板")
+    mode = stop.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--replay", type=Path, help="带双向联系确认时间的控制周期 JSONL")
+    mode.add_argument("--check-silence", action="store_true", help="本机计时，模拟发送端完全静默再恢复")
+    pad = sub.add_parser("gamepad", help="F710 双摇杆离线映射检查（不连接机器狗）")
+    pad.add_argument("--mode", choices=("green", "off"), help="默认 off 读取左杆幅度，需 MODE 熄灯。green 仅复查离散方向")
+    source = pad.add_mutually_exclusive_group(required=True)
+    source.add_argument("--replay", type=Path, help="工作站摇杆轴记录 JSONL")
+    source.add_argument("--local", action="store_true", help="只读工作站上的 F710，持续 30 秒")
     doc = sub.add_parser("doctor", help="检查本机 SDK、仿真环境、配置与网口")
     doc.add_argument("--urdf", type=Path)
     rec = sub.add_parser("record", help="录制，Ctrl+C 收尾后默认自动生成回放")
@@ -486,6 +497,17 @@ def main():
     args = parser.parse_args()
     if args.command == "record" and args.capture_only and args.profile:
         parser.error("--capture-only 与 --profile 不能同时使用")
+    if args.command in ("handover", "link-stop"):
+        from velocity_owner import check_silence, replay
+
+        if args.command == "link-stop" and args.check_silence:
+            print(json.dumps(check_silence()))
+            return
+        return replay(args.replay, supervised=args.command == "link-stop")
+    if args.command == "gamepad":
+        from gamepad import preview
+
+        return preview(args)
     if args.command in ("record", "compare"):
         setting = {}
         if args.command == "compare":

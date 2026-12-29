@@ -1,0 +1,12 @@
+{
+  "name": "F710 · PS5 双摇杆",
+  "device": "046d:c21f",
+  "deadzone": 0.05,
+  "left_center": {"ABS_X": 128, "ABS_Y": -129},
+  "default_mode": "off",
+  "axes": {
+    "x":   {"axis": "ABS_HAT0Y", "off_axis": "ABS_Y",  "sign": -1},
+    "y":   {"axis": "ABS_HAT0X", "off_axis": "ABS_X",  "sign": -1},
+    "yaw": {"axis": "ABS_RX",    "off_axis": "ABS_RX", "sign": -1}
+  }
+}
